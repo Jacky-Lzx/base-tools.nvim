@@ -123,3 +123,68 @@ test.run("base-tools.keymap keeps distinct terminal key spellings", function()
   end)
   api.nvim_buf_delete(buf, { force = true })
 end)
+
+test.run("base-tools.keymap replays original callbacks, expressions and literal keys", function()
+  local keys = require("base_tools.keys")
+  local feedkeys = api.nvim_feedkeys
+  local fed = {}
+  api.nvim_feedkeys = function(...)
+    fed[#fed + 1] = { ... }
+  end
+
+  local function replay_set(action, opts)
+    local lhs = "<F21>"
+    vim.keymap.set("i", lhs, action, opts)
+    local close, previous = keymap.install("i", lhs, function() end)
+    keymap.replay(lhs, previous)
+    close()
+    vim.keymap.del("i", lhs)
+  end
+
+  local non_expr_called = false
+  replay_set(function()
+    non_expr_called = true
+    return "ignored"
+  end)
+  replay_set(function()
+    return "Ā<C-n>"
+  end, { expr = true, remap = true })
+  replay_set(function()
+    return "<C-n>"
+  end, { expr = true, replace_keycodes = false })
+  replay_set(function()
+    return keys.encode("<F2>")
+  end, { expr = true })
+  replay_set([["\<F2>"]], { expr = true, replace_keycodes = false })
+  replay_set("<Left>")
+  replay_set("<Nop>")
+  keymap.replay("<Tab>")
+
+  api.nvim_feedkeys = feedkeys
+  test.eq(true, non_expr_called)
+  test.eq({
+    { keys.encode("Ā<C-n>"), "im", false },
+    { "<C-n>", "in", false },
+    { keys.encode("<F2>"), "in", false },
+    { keys.encode("<F2>"), "in", false },
+    { keys.encode("<Left>"), "in", false },
+    { keys.encode("<Tab>"), "in", false },
+  }, fed)
+end)
+
+test.run("base-tools.keymap replay skips released managed mappings", function()
+  local lhs = "<F21>"
+  local executed
+  vim.keymap.set("i", lhs, function()
+    executed = "original"
+  end)
+  local middle = keymap.install("i", lhs, function()
+    executed = "middle"
+  end)
+  local cleanup, previous = keymap.install("i", lhs, function() end)
+  middle()
+  keymap.replay(lhs, previous)
+  cleanup()
+  vim.keymap.del("i", lhs)
+  test.eq("original", executed)
+end)

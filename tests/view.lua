@@ -75,3 +75,47 @@ test.run("view window keys follow focus, buffer replacement, and detach", functi
   api.nvim_buf_delete(first, { force = true })
   api.nvim_buf_delete(second, { force = true })
 end)
+
+test.run("base-tools temporary window options restore the current owner", function()
+  local window = require("base_tools.window")
+  local original_win = vim.api.nvim_get_current_win()
+  vim.cmd.vsplit()
+  local win = vim.api.nvim_get_current_win()
+  vim.wo[win].foldenable = true
+  vim.wo[win].foldlevel = 1
+  local outer = window.override_options(0, { foldenable = false, foldlevel = 2 })
+  local inner = window.override_options(win, { foldlevel = 3 })
+  test.eq({ false, 3 }, { vim.wo[win].foldenable, vim.wo[win].foldlevel })
+  inner()
+  test.eq(2, vim.wo[win].foldlevel)
+
+  inner = window.override_options(win, { foldlevel = 3 })
+  outer()
+  outer()
+  test.eq({ true, 3 }, { vim.wo[win].foldenable, vim.wo[win].foldlevel })
+  inner()
+  test.eq(1, vim.wo[win].foldlevel)
+
+  outer = window.override_options(win, { foldlevel = 2 })
+  test.eq(false, pcall(window.override_options, win, { foldenable = false, foldlevel = "invalid" }))
+  test.eq({ true, 2 }, { vim.wo[win].foldenable, vim.wo[win].foldlevel })
+  outer()
+  test.eq(1, vim.wo[win].foldlevel)
+
+  outer = window.override_options(win, { foldlevel = 2 })
+  vim.wo[win].foldlevel = 4
+  inner = window.override_options(win, { foldlevel = 3 })
+  inner()
+  outer()
+  test.eq(4, vim.wo[win].foldlevel)
+
+  outer = window.override_options(win, { foldlevel = 2 })
+  vim.wo[win].foldlevel = 5
+  outer()
+  test.eq(5, vim.wo[win].foldlevel)
+
+  outer = window.override_options(win, { foldlevel = 2 })
+  vim.api.nvim_win_close(win, true)
+  outer()
+  test.eq(original_win, vim.api.nvim_get_current_win())
+end)

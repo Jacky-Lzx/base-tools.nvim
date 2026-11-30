@@ -82,6 +82,7 @@ end
 ---@class base_tools.UserCommandAction
 ---@field name string
 ---@field run fun(args: vim.api.keyset.create_user_command.command_args)
+---@field nargs? 0|1|"?"|"*"|"+" Number of arguments following the action.
 ---@field complete? table<integer, base_tools.UserCommandProvider> Providers by argument position.
 
 ---@class base_tools.UserCommandMenuItem
@@ -100,6 +101,14 @@ end
 ---@field default? string Action to run when the command has no arguments.
 ---@field on_unknown? fun(args: vim.api.keyset.create_user_command.command_args)
 ---@field menu? boolean|base_tools.UserCommandMenu
+
+local argument_limits = {
+  [0] = { 0, 0 },
+  [1] = { 1, 1 },
+  ["?"] = { 0, 1 },
+  ["*"] = { 0, math.huge },
+  ["+"] = { 1, math.huge },
+}
 
 local function match(candidates, lead)
   if lead == "" then
@@ -195,6 +204,7 @@ function M.group(name, spec, opts)
       "Expected a subcommand name"
     )
     check(type(action.run) == "function", "Expected a handler for " .. action.name)
+    check(action.nargs == nil or argument_limits[action.nargs], "Invalid nargs for " .. action.name)
     check(action.complete == nil or type(action.complete) == "table", "Expected completion providers by position")
     check(not actions[action.name], "Duplicate action: " .. action.name)
 
@@ -229,6 +239,10 @@ function M.group(name, spec, opts)
     end
 
     local action = actions[args[1]]
+    local limits = action and argument_limits[action.nargs]
+    if limits and index > limits[2] then
+      return {}
+    end
     local provider = action and action.complete and action.complete[index]
     if not provider then
       return {}
@@ -252,6 +266,16 @@ function M.group(name, spec, opts)
     local action_name = args.fargs[1] or spec.default
     local action = actions[action_name]
     if action then
+      local limits = argument_limits[action.nargs]
+      if limits then
+        local count = args.fargs[1] and #args.fargs - 1 or 0
+        Context.check(
+          context,
+          "user_command.run",
+          count >= limits[1] and count <= limits[2],
+          "Wrong number of arguments for " .. name .. " " .. action_name
+        )
+      end
       return action.run(args)
     end
 

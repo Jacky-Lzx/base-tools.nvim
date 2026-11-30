@@ -175,6 +175,85 @@ function Window:detach()
   end
 end
 
+local option_overrides = {}
+local option_close_event
+
+--- Temporarily set window-local options and return an idempotent cleanup function.
+--- Cleanup restores the prior values while this override still owns them.
+---@param win integer Window handle, or 0 for the current window.
+---@param options table<string, any>
+---@return fun() cleanup
+function M.override_options(win, options)
+  if win == 0 then
+    win = api.nvim_get_current_win()
+  end
+  assert(api.nvim_win_is_valid(win), "expected a valid window")
+  assert(type(options) == "table", "expected a table of window options")
+  if not option_close_event then
+    option_close_event = api.nvim_create_autocmd("WinClosed", {
+      callback = function(event)
+        option_overrides[tonumber(event.match)] = nil
+      end,
+    })
+  end
+
+  local owned = option_overrides[win] or {}
+  option_overrides[win] = owned
+  local applied = {}
+  local scope = { win = win, scope = "local" }
+
+  local function cleanup()
+    for index = #applied, 1, -1 do
+      local record = applied[index]
+      record.closed = true
+      local name = record.name
+      if owned[name] == record then
+        owned[name] = nil
+        if api.nvim_win_is_valid(win) then
+          local current = api.nvim_get_option_value(name, scope)
+          if current == record.value then
+            local value, previous = record.before, record.previous
+            while previous and previous.closed do
+              value, previous = previous.before, previous.previous
+            end
+            owned[name] = previous
+            api.nvim_set_option_value(name, value, scope)
+          elseif record.setting and current == record.before then
+            owned[name] = record.previous
+          end
+        end
+      end
+    end
+    applied = {}
+    if not next(owned) and option_overrides[win] == owned then
+      option_overrides[win] = nil
+    end
+  end
+
+  local ok, err = pcall(function()
+    for name, value in pairs(options) do
+      local before = api.nvim_get_option_value(name, scope)
+      local previous = owned[name]
+      local record = {
+        name = name,
+        before = before,
+        value = value,
+        setting = true,
+        previous = previous and previous.value == before and previous or nil,
+      }
+      owned[name] = record
+      applied[#applied + 1] = record
+      api.nvim_set_option_value(name, value, scope)
+      record.setting = false
+    end
+  end)
+  if not ok then
+    cleanup()
+    error(err, 0)
+  end
+  return cleanup
+end
+
 --- Manage mappings and options in an existing split or float.
 ---@param win integer
 ---@param opts? base_tools.WindowOptions

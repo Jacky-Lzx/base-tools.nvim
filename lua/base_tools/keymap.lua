@@ -85,6 +85,57 @@ end
 local managed = setmetatable({}, { __mode = "k" })
 local single_modes = { n = true, i = true, c = true, x = true, s = true, o = true, t = true, l = true }
 
+local function previous_mapping(previous, owner)
+  while owner and owner.closed do
+    previous, owner = owner.previous, owner.prior
+  end
+  return previous
+end
+
+local function encode_expression(sequence)
+  for index in sequence:gmatch("()\128") do
+    if vim.str_utf_start(sequence, index) == 0 then
+      return sequence
+    end
+  end
+  return keys.encode(sequence)
+end
+
+--- Execute a previous mapping or feed the unmapped key if there was no mapping.
+--- Replay queues returned keys before the rest of the typed input.
+--- Call this from a non-expression handler, in the mode and buffer of the mapping.
+---@param lhs string Key notation to use when no prior mapping exists.
+---@param previous? table Native prior mapping returned by install().
+function M.replay(lhs, previous)
+  previous = previous_mapping(previous, previous and managed[previous.callback])
+  if not previous then
+    api.nvim_feedkeys(keys.encode(lhs), "in", false)
+    return
+  end
+
+  local sequence
+  if previous.callback then
+    sequence = previous.callback()
+    if previous.expr ~= 1 then
+      return
+    end
+  elseif previous.expr == 1 then
+    sequence = api.nvim_eval(previous.rhs)
+    if type(sequence) == "number" then
+      sequence = tostring(sequence)
+    end
+  else
+    sequence = keys.encode(previous.rhs or "")
+  end
+
+  if sequence and sequence ~= "" then
+    if previous.expr == 1 and previous.replace_keycodes == 1 then
+      sequence = encode_expression(sequence)
+    end
+    api.nvim_feedkeys(sequence, previous.noremap == 0 and "im" or "in", false)
+  end
+end
+
 local function mappings(mode, buf)
   return buf and api.nvim_buf_get_keymap(buf, mode) or api.nvim_get_keymap(mode)
 end
@@ -152,11 +203,7 @@ function M.install(mode, lhs, action, opts)
 
     vim.keymap.del(mode, current.lhs, { buffer = buf })
 
-    local restore, prior = record.previous, record.prior
-    while prior and prior.closed do
-      restore, prior = prior.previous, prior.prior
-    end
-
+    local restore = previous_mapping(record.previous, record.prior)
     if restore then
       if buf then
         api.nvim_buf_call(buf, function()

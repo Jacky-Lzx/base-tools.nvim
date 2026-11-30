@@ -288,6 +288,13 @@ It returns an idempotent cleanup function and the prior mapping in the same scop
 Cleanup restores that definition while the installed callback still owns the key.
 With overlapping managed mappings it skips owners that have already released their mapping.
 
+In a non-expression mapping callback, call `keymap.replay(lhs, previous)` to run
+the prior mapping returned by `install()`. It calls Lua handlers directly,
+evaluates expression right-hand sides in the current context and queues
+returned keys before pending input. With no prior mapping, it queues `lhs`
+without remapping. Replay follows the saved remapping and expression keycode
+options and skips previously released owners.
+
 ## Configuration
 
 ```lua
@@ -428,6 +435,9 @@ commands.create_group("Example", {
 Each handler receives Neovim's original command arguments, including the action in `fargs[1]`.
 Pass options such as `bang`, `range`, and `bar` directly to Neovim.
 Groups default to `nargs = "*"`. Use `nargs = "+"` to require an action.
+
+Each action can declare `nargs` as `0`, `1`, `"?"`, `"*"` or `"+"`. This
+counts only the arguments after the action name and limits their completion.
 An optional `on_unknown(args)` handles unknown actions.
 
 `complete` supplies a provider for each argument after the action.
@@ -675,6 +685,11 @@ pane:map("n", "q", close_tab, { desc = "Close tab" })
 `view:detach()` and `window:detach()` release their mappings and restore the
 previous bindings. Normal window and tab closure also clean up the attachments.
 The underlying buffers belong to the caller.
+
+Use `base_tools.window.override_options(win, { foldenable = false })` for a
+temporary window-local option change. The returned cleanup function can be
+called repeatedly. It restores earlier values when the override still owns the
+option, including when nested overrides are released out of order.
 
 ## Previews
 

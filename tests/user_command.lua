@@ -319,3 +319,40 @@ test.run("base-tools registries can handle exceptions from Lua commands and subc
   assert(not ok and tostring(err):find("unhandled callback", 1, true))
   clear_unhandled()
 end)
+
+test.run("base-tools command actions limit arguments and completion independently", function()
+  local registry = commands.new()
+  local name = "BaseToolsArityFixture"
+  local last
+  local function run(args)
+    last = args.fargs
+  end
+  local cleanup = registry.create_group(name, {
+    default = "info",
+    actions = {
+      { name = "info", run = run, nargs = 0, complete = { { "unused" } } },
+      { name = "get", run = run, nargs = 1, complete = { { "first" }, { "second" } } },
+      { name = "find", run = run, nargs = "?" },
+      { name = "list", run = run, nargs = "+" },
+      { name = "all", run = run, nargs = "*" },
+    },
+  })
+  vim.cmd(name)
+  test.eq({}, last)
+  vim.cmd(name .. [[ get a\ b]])
+  test.eq({ "get", "a b" }, last)
+  for _, args in ipairs({ "info extra", "get", "get one two", "find one two", "list" }) do
+    local ok, err = pcall(vim.cmd, name .. " " .. args)
+    test.eq(false, ok)
+    assert(tostring(err):find("Wrong number of arguments", 1, true))
+  end
+  for _, args in ipairs({ "find", "find one", "list one two", "all", "all one two" }) do
+    vim.cmd(name .. " " .. args)
+    test.eq(vim.split(args, " "), last)
+  end
+  test.eq({}, vim.fn.getcompletion(name .. " info ", "cmdline", true))
+  test.eq({ "first" }, vim.fn.getcompletion(name .. " get ", "cmdline", true))
+  test.eq({}, vim.fn.getcompletion(name .. " get first ", "cmdline", true))
+  test.eq(false, pcall(registry.create_group, name, { actions = { { name = "bad", run = run, nargs = 2 } } }))
+  cleanup()
+end)
