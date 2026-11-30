@@ -116,14 +116,17 @@ function M.new(adapter)
     if not a.opts.validate then
       return true
     end
+
     if force or a.validated_text ~= text then
       a.validated_text = text
       local ok, result = pcall(a.opts.validate, text)
       a.validation_error = not ok and ("Validation failed: " .. tostring(result))
         or result ~= true and (type(result) == "string" and result ~= "" and result or "Invalid value")
         or nil
+
       refresh(a)
     end
+
     return a.validation_error == nil
   end
 
