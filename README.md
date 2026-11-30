@@ -446,7 +446,12 @@ A menu table can set `prompt` and `items(defaults)`. The callback gets a fresh
 copy of the generated items each time the menu opens and returns the list to
 display. Each item has an `id`, a `label` and a `run()` callback. The callback
 can reorder, filter, or rename items, replace their handlers, or return a
-custom list.
+custom list. Items can include a `name` for a custom picker to display.
+
+Set `menu.select(items, opts, on_choice)` to use a selector for this menu.
+It follows the `vim.ui.select()` callback contract. The registry restores the
+original window and runs the selected item. The default uses the current
+`vim.ui.select()`.
 
 ## Colors and highlights
 

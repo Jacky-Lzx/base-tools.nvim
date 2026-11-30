@@ -211,9 +211,10 @@ test.run("base-tools command groups generate a menu and support overriding items
   }
   local select, feedkeys = vim.ui.select, api.nvim_feedkeys
   local items, format, prompt, choose, fed
-  vim.ui.select = function(choices, opts, on_choice)
+  local function record(choices, opts, on_choice)
     items, format, prompt, choose = choices, opts.format_item, opts.prompt, on_choice
   end
+  vim.ui.select = record
   api.nvim_feedkeys = function(keys, mode, escape)
     test.eq({ "n", true }, { mode, escape })
     fed = keys
@@ -230,8 +231,16 @@ test.run("base-tools command groups generate a menu and support overriding items
   test.eq(":" .. name .. " export ", fed)
 
   local selected, first_win = nil, api.nvim_get_current_win()
+  local custom_calls = 0
+  vim.ui.select = function()
+    error("custom command menu should bypass vim.ui.select")
+  end
   spec.menu = {
     prompt = "Custom actions",
+    select = function(...)
+      custom_calls = custom_calls + 1
+      record(...)
+    end,
     items = function(defaults)
       test.eq("status", defaults[1].id)
       test.eq("export", defaults[2].label)
@@ -256,6 +265,7 @@ test.run("base-tools command groups generate a menu and support overriding items
   local other = api.nvim_open_win(api.nvim_get_current_buf(), true, { split = "right" })
   choose(items[2])
   test.eq(first_win, selected)
+  test.eq(2, custom_calls)
   api.nvim_win_close(other, true)
 
   spec.actions[#spec.actions + 1] = { name = "menu", run = function() end }

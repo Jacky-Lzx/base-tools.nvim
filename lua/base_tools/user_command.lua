@@ -86,12 +86,14 @@ end
 
 ---@class base_tools.UserCommandMenuItem
 ---@field id string
+---@field name? string Display name for a custom picker.
 ---@field label string
 ---@field run fun()
 
 ---@class base_tools.UserCommandMenu
 ---@field prompt? string
 ---@field items? fun(defaults: base_tools.UserCommandMenuItem[]): base_tools.UserCommandMenuItem[]
+---@field select? fun(items: base_tools.UserCommandMenuItem[], opts: vim.ui.select.Opts, on_choice: fun(item: base_tools.UserCommandMenuItem|nil, index: integer|nil)) Defaults to vim.ui.select.
 
 ---@class base_tools.UserCommandGroup
 ---@field actions base_tools.UserCommandAction[] Actions in completion order.
@@ -116,6 +118,7 @@ local function command_menu(name, spec, escape_candidate, check)
   check(type(menu) == "table", "Command group menu must be a boolean or table")
   check(menu.prompt == nil or type(menu.prompt) == "string", "Expected a command menu prompt")
   check(menu.items == nil or type(menu.items) == "function", "Expected a command menu items provider")
+  check(menu.select == nil or type(menu.select) == "function", "Expected a command menu selector")
 
   local defaults = {}
   for _, action in ipairs(spec.actions) do
@@ -140,7 +143,8 @@ local function command_menu(name, spec, escape_candidate, check)
       return
     end
 
-    vim.ui.select(items, {
+    local select = menu.select or vim.ui.select
+    select(items, {
       prompt = menu.prompt or name,
       format_item = function(item)
         return item.label
