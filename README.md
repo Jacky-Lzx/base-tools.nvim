@@ -11,8 +11,23 @@ Neovim **0.12+**.
 Put this repository on `runtimepath` and require the module you need.
 Plugins that use these modules can declare `Jacky-Lzx/base-tools.nvim` as a dependency.
 
-`require("base_tools").version` returns the installed base-tools.nvim version
-as a semantic version string, such as `"0.1.0"`.
+`require("base_tools").version` and `require("base_tools.version")` return the
+installed base-tools.nvim version as a semantic version string.
+
+## Dependency versions
+
+Expose `lua/<module>/version.lua` with a single returned version string. A
+consumer can check compatible versions from `:checkhealth` or another caller.
+
+```lua
+local dependency = require("base_tools.dependency")
+local version, err = dependency.check("base_tools", "^0.1.6")
+```
+
+`check(module, required)` accepts Neovim's `vim.version.range()` syntax and
+returns the compatible version or `nil, err`. It reads metadata from the
+current runtimepath or Lua package path without triggering plugin autoload.
+Callers decide which dependencies to check and how to report the result.
 
 ## Input floats
 
