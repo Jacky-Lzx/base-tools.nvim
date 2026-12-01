@@ -502,6 +502,34 @@ The returned zero-based byte range `[first, last)` identifies the retained
 source text. `offset` is the byte column where that text starts in the output.
 For an unchanged string the range is `[0, #value)` and the offset is zero.
 
+## Text tables
+
+```lua
+local lines = require("base_tools.table").render({
+  width = 32,
+  columns = {
+    { key = "name", header = "Client", priority = 100 },
+    { key = "root", header = "Root", truncate = "start" },
+  },
+  rows = {
+    { name = "lua_ls", root = "~/projects/base-tools.nvim" },
+  },
+})
+```
+
+`render(opts)` returns buffer-ready lines. Set `width` to the available display
+cells and render again on resize. Column keys can be strings or positive
+integers. Cells accept strings, numbers and booleans. Missing cells are empty,
+and control characters become spaces. The column gap defaults to two cells.
+
+Columns use the width of their widest value or header when space permits.
+Lower `priority` values shrink first, with rightmost columns losing ties.
+`min_width` sets the width to retain when shrinking, capped at the natural
+width. It defaults to the header width, or one cell for an unlabelled column.
+When those widths still exceed the budget, low-priority columns are hidden
+and the remaining columns can regain width. The last visible column may
+shrink below its minimum. `truncate = "start"` keeps the suffix of a value.
+
 ## Scratch buffers
 
 ```lua
