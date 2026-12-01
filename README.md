@@ -438,7 +438,8 @@ Groups default to `nargs = "*"`. Use `nargs = "+"` to require an action.
 
 Each action can declare `nargs` as `0`, `1`, `"?"`, `"*"` or `"+"`. This
 counts only the arguments after the action name and limits their completion.
-An optional `on_unknown(args)` handles unknown actions.
+Unknown actions report an Ex error listing the available subcommands.
+Use `on_unknown(args)` to override this behavior.
 
 `complete` supplies a provider for each argument after the action.
 A string delegates to a native completion type such as `"file"`.

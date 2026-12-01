@@ -283,7 +283,12 @@ function M.group(name, spec, opts)
       return spec.on_unknown(args)
     end
 
-    error(Context.format(context, "user_command.run", "Unknown " .. name .. " action: " .. (action_name or "")), 0)
+    local message = action_name and ("Unknown subcommand %q for :%s."):format(action_name, name)
+      or ("Missing subcommand for :%s."):format(name)
+    if #names > 0 then
+      message = message .. " Available subcommands: " .. table.concat(names, ", ") .. "."
+    end
+    api.nvim_echo({ { Context.format(context, "user_command.run", message) } }, true, { err = true })
   end
 
   return { name, run, options }

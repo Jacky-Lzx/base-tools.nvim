@@ -153,7 +153,10 @@ test.run("base-tools command groups dispatch actions and complete by argument po
   test.eq({ "origin/m", line, #prefix, 2 }, { request.lead, request.line, request.cursor, request.index })
   test.eq({}, complete(name .. " compare second origin/main "))
   test.eq({}, complete(name .. " unknown "))
-  test.eq(false, pcall(vim.cmd, name .. " unknown"))
+  local ok, err = pcall(api.nvim_command, name .. " unknown | let g:base_tools_command_continued = 1")
+  test.eq(false, ok)
+  test.eq('Vim:Unknown subcommand "unknown" for :BaseToolsGroupFixture. Available subcommands: info, compare.', err)
+  test.eq(nil, vim.g.base_tools_command_continued)
   vim.o.wildoptions = "fuzzy"
   test.eq({ "compare" }, complete(name .. " cmp"))
   vim.o.wildoptions = previous_wildoptions
@@ -258,6 +261,12 @@ test.run("base-tools command groups generate a menu and support overriding items
     end,
   }
   local cleanup = registry.create_group(name, spec)
+  local ok, err = pcall(api.nvim_command, name .. " unknown")
+  test.eq(false, ok)
+  test.eq(
+    'Vim:Unknown subcommand "unknown" for :BaseToolsMenuFixture. Available subcommands: status, export, menu.',
+    err
+  )
   vim.cmd(name .. " menu")
   test.eq("Custom actions", prompt)
   test.eq({ "Export file", "Inspect" }, vim.tbl_map(format, items))

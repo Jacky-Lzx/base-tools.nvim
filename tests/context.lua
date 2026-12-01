@@ -56,7 +56,11 @@ test.run("error contexts distinguish registration and command execution", functi
     actions = { { name = "run", run = function() end } },
   }, { context = first })
   local cleanups = alpha.create_many({ definition })
-  fails("one.nvim [user_command.run]: Unknown ContextTest action: bad", definition[2], { fargs = { "bad" } })
+  fails(
+    "Vim:one.nvim [user_command.run]: Missing subcommand for :ContextTest. Available subcommands: run.",
+    vim.api.nvim_command,
+    "ContextTest"
+  )
   cleanups[1]()
 end)
 
