@@ -363,11 +363,13 @@ Full writes validate all field rules.
 `change()` and the read-only `validate(path, value)` validate the changed path, its ancestor rules and any rules
 below a replaced section.
 
-`base_tools.config.validators` provides `type(name)`, `range(min?, max?)`, `integer(min?, max?)`, `one_of(values)`,
+`base_tools.config.validators` provides `type(name)`, `range(min?, max?, opts?)`, `integer(min?, max?)`, `one_of(values)`,
 `optional(rule)`, `any_of(...)`, `nonempty_string()`, `list_of(item_rule)`,
 `map_of(value_rule, key_rule?)` and `keymap(opts?)`.
-Ranges use inclusive bounds and finite numbers.
+Ranges accept finite numbers and include both bounds by default.
 Omit either bound with `nil` to leave that side open.
+Set `exclusive_min = true` to exclude the lower bound. For example, `range(0, nil, { exclusive_min = true })`
+accepts finite positive numbers.
 `one_of` accepts a list of scalar values, and `optional` also accepts `nil`.
 `any_of` tries the supplied validators in order and accepts the first successful alternative.
 `list_of` accepts contiguous lists, including an empty list, and reports the index of an invalid item.

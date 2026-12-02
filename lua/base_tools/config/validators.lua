@@ -69,16 +69,25 @@ local function finite(value)
   return type(value) == "number" and value > -math.huge and value < math.huge
 end
 
----Require a finite number within the inclusive bounds. Either bound may be nil.
+---Require a finite number within the bounds. Either bound may be nil.
 ---@param min? number
 ---@param max? number
+---@param opts? { exclusive_min?: boolean }
 ---@return base_tools.ConfigFieldValidator
-function M.range(min, max)
+function M.range(min, max, opts)
   assert(min == nil or finite(min), "Minimum must be a finite number")
   assert(max == nil or finite(max), "Maximum must be a finite number")
   assert(min == nil or max == nil or min <= max, "Minimum must be less than or equal to maximum")
+  assert(opts == nil or type(opts) == "table", "Range options must be a table")
+  local exclusive_min = opts and opts.exclusive_min
+  assert(exclusive_min == nil or type(exclusive_min) == "boolean", "exclusive_min must be a boolean")
   local message = "must be a finite number"
-  if min ~= nil and max ~= nil then
+  if min ~= nil and exclusive_min then
+    message = message .. " greater than " .. min
+    if max ~= nil then
+      message = message .. " and less than or equal to " .. max
+    end
+  elseif min ~= nil and max ~= nil then
     message = message .. " between " .. min .. " and " .. max
   elseif min ~= nil then
     message = message .. " greater than or equal to " .. min
@@ -86,7 +95,10 @@ function M.range(min, max)
     message = message .. " less than or equal to " .. max
   end
   return function(value)
-    return finite(value) and (min == nil or value >= min) and (max == nil or value <= max), message
+    return finite(value)
+      and (min == nil or value > min or (not exclusive_min and value == min))
+      and (max == nil or value <= max),
+      message
   end
 end
 
