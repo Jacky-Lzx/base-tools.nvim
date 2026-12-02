@@ -82,6 +82,32 @@ function M.resolve(keymap, opts)
   return bindings
 end
 
+---Resolve a user keymap with an explicit merge or replacement strategy.
+---@param spec? { strategy?: "merge"|"replace", bindings?: table }
+---@param opts? base_tools.KeymapResolveOptions
+---@return base_tools.KeyBinding[]
+function M.resolve_config(spec, opts)
+  opts = opts or {}
+  local check = Context.checker(opts.context, "keymap.resolve_config")
+  local name = opts.name or "keymap"
+  check(spec == nil or type(spec) == "table", name .. " must be a table")
+  spec = spec or {}
+  for key in pairs(spec) do
+    check(key == "strategy" or key == "bindings", name .. ": unknown field " .. tostring(key) .. "; use bindings")
+  end
+  check(
+    spec.strategy == nil or spec.strategy == "merge" or spec.strategy == "replace",
+    name .. ".strategy must be 'merge' or 'replace'"
+  )
+  return M.resolve(
+    spec.bindings,
+    vim.tbl_extend("force", {}, opts, {
+      name = name .. ".bindings",
+      defaults = spec.strategy == "replace" and {} or opts.defaults or {},
+    })
+  )
+end
+
 local managed = setmetatable({}, { __mode = "k" })
 local single_modes = { n = true, i = true, c = true, x = true, s = true, o = true, t = true, l = true }
 

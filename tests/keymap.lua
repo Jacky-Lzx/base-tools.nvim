@@ -49,6 +49,16 @@ test.run("base-tools.keymap overlays defaults by key and inherits action descrip
   )
 end)
 
+test.run("base-tools.keymap resolves merge and replacement configurations", function()
+  local opts = { defaults = { q = "close", r = { "open", "refresh" } } }
+  local merged = keymap.resolve_config({ bindings = { q = false, r = "refresh", x = "open" } }, opts)
+  test.eq({ { lhs = "r", actions = { "refresh" } }, { lhs = "x", actions = { "open" } } }, merged)
+  test.eq({}, keymap.resolve_config({ strategy = "replace" }, opts))
+  test.eq(2, #keymap.resolve_config(nil, opts))
+  test.eq(false, pcall(keymap.resolve_config, { q = "close" }, opts))
+  test.eq(false, pcall(keymap.resolve_config, { strategy = "unknown" }, opts))
+end)
+
 test.run("base-tools.keymap restores only the captured mode and scope", function()
   local function original()
     return "original"

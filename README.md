@@ -276,6 +276,12 @@ The caller executes the action list.
 Pass an action registry to validate action names, or leave it out for dynamic dispatch.
 Set `check_aliases = true` to reject keys that encode to the same typed sequence.
 
+Use `resolve_config(spec, opts)` for public keymap settings. The specification
+uses `{ strategy = "merge", bindings = { ... } }`. Merge is the default and
+inherits `opts.defaults` by key. A binding of `false` removes an inherited key.
+With `strategy = "replace"`, the supplied bindings define the entire keymap.
+The resolver accepts the same action registry and other options as `resolve()`.
+
 Pass `defaults` in the resolver options to overlay user bindings on a default keymap.
 Each supplied key replaces its entire binding, and `false` skips the binding.
 Omit the user keymap to use the defaults alone. Without `defaults`, pass the complete keymap.
