@@ -611,8 +611,10 @@ The `on_close` callback runs once on explicit close, native window or tab
 closure, buffer wipeout, or rollback after a failed setup.
 
 When `view:close()` closes the last regular window in a tab, the window is
-reused with a normal empty buffer so the tab stays open. A native `:tabclose`
-follows Neovim's usual tab-closing behavior.
+reused so the tab stays open. An optional `fallback(view)` can return a
+replacement buffer handle and a table of window options to apply after the
+buffer switch. A missing or invalid replacement uses a normal empty buffer.
+A native `:tabclose` follows Neovim's usual tab-closing behavior.
 
 ## Floats
 
@@ -726,6 +728,9 @@ pane:map("n", "q", close_tab, { desc = "Close tab" })
 `view:detach()` and `window:detach()` release their mappings and restore the
 previous bindings. Normal window and tab closure also clean up the attachments.
 The underlying buffers belong to the caller.
+
+Use `base_tools.window.set_options(win, opts)` to set local options for the
+window and its current buffer.
 
 Use `base_tools.window.override_options(win, { foldenable = false })` for a
 temporary window-local option change. The returned cleanup function can be

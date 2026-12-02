@@ -1,5 +1,6 @@
 local buffer = require("base_tools.buffer")
 local Context = require("base_tools.context")
+local window = require("base_tools.window")
 local api = vim.api
 local M = {}
 
@@ -10,6 +11,7 @@ local M = {}
 ---@field win_options? table<string, any> Window-local options.
 ---@field on_buffer? fun(buf: integer) Initialize the scratch buffer before displaying it.
 ---@field on_close? fun(split: base_tools.Split) Release resources when the split closes.
+---@field fallback? fun(split: base_tools.Split): integer?, table<string, any>? Replacement buffer and window options if the split is the last regular window.
 ---@field context? base_tools.Context
 
 ---@class base_tools.Split
@@ -19,6 +21,7 @@ local M = {}
 ---@field private context? base_tools.Context
 ---@field private group? integer
 ---@field private on_close? fun(split: base_tools.Split)
+---@field private fallback? fun(split: base_tools.Split): integer?, table<string, any>?
 ---@field private closed? boolean
 ---@field private closing? boolean
 local Split = {}
@@ -76,11 +79,27 @@ local function last_split(win)
 end
 
 local function release(split)
+  local fallback = split.fallback
+  split.fallback = nil
+  local win = split.win
+  local ok, buf, options = true, nil, nil
+  local replacement
   if shows_buffer(split) then
-    local win = split.win
     if last_split(win) then
+      if fallback then
+        ok, buf, options = pcall(fallback, split)
+      end
+      replacement = ok and buf
+      if
+        type(replacement) ~= "number"
+        or replacement == 0
+        or replacement == split.buf
+        or not api.nvim_buf_is_valid(replacement)
+      then
+        replacement = api.nvim_create_buf(true, false)
+      end
       vim.wo[win].winfixbuf = false
-      api.nvim_win_set_buf(win, api.nvim_create_buf(true, false))
+      api.nvim_win_set_buf(win, replacement)
     else
       api.nvim_win_close(win, true)
     end
@@ -88,6 +107,12 @@ local function release(split)
 
   if api.nvim_buf_is_valid(split.buf) then
     api.nvim_buf_delete(split.buf, { force = true })
+  end
+  if not ok then
+    error(buf, 0)
+  end
+  if options and api.nvim_win_is_valid(win) and api.nvim_win_get_buf(win) == replacement then
+    window.set_options(win, options)
   end
 end
 
@@ -152,6 +177,7 @@ function M.open(opts)
   local split = setmetatable({
     context = context,
     on_close = opts.on_close,
+    fallback = opts.fallback,
     buf = buffer.scratch(vim.tbl_extend("force", {}, opts.buf_options or {}, {
       bufhidden = "wipe",
       context = context,
@@ -165,9 +191,7 @@ function M.open(opts)
     Context.call(context, "split.open", function()
       split.win = api.nvim_open_win(split.buf, opts.enter == true, opts.config)
       split.tab = api.nvim_win_get_tabpage(split.win)
-      for name, value in pairs(opts.win_options or {}) do
-        vim.wo[split.win][name] = value
-      end
+      window.set_options(split.win, opts.win_options or {})
       observe(split)
     end)
   end)

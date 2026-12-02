@@ -175,6 +175,15 @@ function Window:detach()
   end
 end
 
+--- Set options for the window and its current buffer.
+---@param win integer Window handle, or 0 for the current window.
+---@param options table<string, any>
+function M.set_options(win, options)
+  for name, value in pairs(options) do
+    vim.wo[win][0][name] = value
+  end
+end
+
 local option_overrides = {}
 local option_close_event
 

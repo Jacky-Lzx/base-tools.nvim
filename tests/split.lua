@@ -73,6 +73,55 @@ test.run("closing the last regular split keeps its tab and unrelated floats", fu
   api.nvim_buf_delete(floating_buf, { force = true })
 end)
 
+test.run("the last split restores a replacement buffer and its local options", function()
+  local origin = api.nvim_get_current_win()
+  local source = api.nvim_win_get_buf(origin)
+  local scrolloff = vim.go.scrolloff
+  local calls = 0
+  local view = split.open({
+    config = config,
+    enter = true,
+    win_options = { winfixbuf = true, number = false },
+    fallback = function()
+      calls = calls + 1
+      return source, { winfixbuf = false, number = true, scrolloff = scrolloff + 1 }
+    end,
+  })
+  api.nvim_win_close(origin, true)
+  view:close()
+  view:close()
+  test.eq(1, calls)
+  test.eq(source, api.nvim_win_get_buf(view.win))
+  test.eq(true, vim.wo[view.win].number)
+  test.eq(false, vim.wo[view.win].winfixbuf)
+  test.eq(scrolloff + 1, vim.wo[view.win][0].scrolloff)
+  test.eq(scrolloff, vim.go.scrolloff)
+  assert(not api.nvim_buf_is_valid(view.buf))
+end)
+
+test.run("the last split releases its scratch buffer when the fallback fails", function()
+  local tab = api.nvim_get_current_tabpage()
+  vim.cmd.tabnew()
+  local origin = api.nvim_get_current_win()
+  local view = split.open({
+    config = config,
+    enter = true,
+    win_options = { winfixbuf = true },
+    fallback = function()
+      error("fallback failed", 0)
+    end,
+  })
+  api.nvim_win_close(origin, true)
+  local ok, err = pcall(view.close, view)
+  test.eq(false, ok)
+  test.eq("fallback failed", err)
+  assert(api.nvim_win_is_valid(view.win) and not api.nvim_buf_is_valid(view.buf))
+  test.eq("", vim.bo[api.nvim_win_get_buf(view.win)].buftype)
+  test.eq(false, vim.wo[view.win].winfixbuf)
+  vim.cmd.tabclose()
+  test.eq(tab, api.nvim_get_current_tabpage())
+end)
+
 test.run("native split, buffer and tab closure notify the owner once", function()
   local home = api.nvim_get_current_tabpage()
   for _, command in ipairs({ "close", "bwipeout!", "tabclose" }) do
