@@ -364,7 +364,8 @@ Full writes validate all field rules.
 below a replaced section.
 
 `base_tools.config.validators` provides `type(name)`, `range(min?, max?)`, `integer(min?, max?)`, `one_of(values)`,
-`optional(rule)`, `any_of(...)`, `nonempty_string()`, `list_of(item_rule)` and `map_of(value_rule, key_rule?)`.
+`optional(rule)`, `any_of(...)`, `nonempty_string()`, `list_of(item_rule)`,
+`map_of(value_rule, key_rule?)` and `keymap(opts?)`.
 Ranges use inclusive bounds and finite numbers.
 Omit either bound with `nil` to leave that side open.
 `one_of` accepts a list of scalar values, and `optional` also accepts `nil`.
@@ -372,6 +373,9 @@ Omit either bound with `nil` to leave that side open.
 `list_of` accepts contiguous lists, including an empty list, and reports the index of an invalid item.
 `map_of` checks all table values and can also check each key.
 Both pass the configuration getter to their child validators.
+`keymap(opts?)` validates a `{ strategy, bindings }` specification using the
+options accepted by `keymap.resolve_config()`. It returns the resolver's
+diagnostic if validation fails.
 
 The optional `apply(candidate)` callback runs only after validation succeeds and raises if application fails.
 The apply callback receives a detached copy.

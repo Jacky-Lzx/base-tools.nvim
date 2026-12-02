@@ -625,3 +625,28 @@ test.run("base-tools config validates map keys and values and forwards the confi
   assert(not pcall(store.configure, store, { prefix = "y", groups = { x = { "y-two" } } }))
   assert(not pcall(store.configure, store, { prefix = "y", groups = { y = { "x-two" } } }))
 end)
+
+test.run("base-tools config validates keymaps with the resolver's options", function()
+  local validate = validators.keymap({
+    defaults = { ["<A-q>"] = "close" },
+    actions = { close = true, open = true },
+    check_aliases = true,
+  })
+  test.eq(true, validate(nil))
+  test.eq(true, validate({ strategy = "replace", bindings = { ["<M-q>"] = "open" } }))
+
+  local valid, message = validate({ bindings = { ["<M-q>"] = "open" } })
+  test.eq(false, valid)
+  assert(message:find("duplicate mapping", 1, true), message)
+
+  valid, message = validate({ bindings = { r = "missing" } })
+  test.eq(false, valid)
+  assert(message:find("bindings[r]: invalid action missing", 1, true), message)
+
+  local store = config.new({ ui = { fields = { keymap = { default = {}, validate = validate } } } })
+  local ok, err = pcall(store.configure, store, { ui = { keymap = { strategy = "invalid" } } })
+  test.eq(false, ok)
+  assert(tostring(err):find("ui.keymap", 1, true), tostring(err))
+  assert(tostring(err):find("strategy must be", 1, true), tostring(err))
+  test.eq({}, store:get("ui", "keymap"))
+end)

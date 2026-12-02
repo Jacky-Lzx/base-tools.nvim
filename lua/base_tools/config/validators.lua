@@ -153,4 +153,17 @@ function M.any_of(...)
   end
 end
 
+---Validate a keymap specification using the keymap resolver.
+---@param opts? base_tools.KeymapResolveOptions
+---@return base_tools.ConfigFieldValidator
+function M.keymap(opts)
+  return function(value)
+    local ok, result = pcall(require("base_tools.keymap").resolve_config, value, opts)
+    if not ok then
+      return false, tostring(result)
+    end
+    return true
+  end
+end
+
 return M
