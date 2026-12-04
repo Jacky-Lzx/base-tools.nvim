@@ -737,6 +737,14 @@ temporary window-local option change. The returned cleanup function can be
 called repeatedly. It restores earlier values when the override still owns the
 option, including when nested overrides are released out of order.
 
+## File reads
+
+`base_tools.file.read_prefix(path, max_bytes, callback)` reads at most
+`max_bytes` raw bytes from a regular file. The callback runs on Neovim's main
+loop with `(err, data, truncated)`. The returned function cancels delivery and
+skips any remaining read stages once the current filesystem operation returns.
+Callers choose how to interpret binary data or display partial text.
+
 ## Previews
 
 ```lua
