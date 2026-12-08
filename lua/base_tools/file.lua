@@ -68,4 +68,61 @@ function M.read_prefix(path, max_bytes, callback)
   end
 end
 
+local function write_and_sync(fd, data)
+  local offset = 0
+  while offset < #data do
+    local count, err, code = uv.fs_write(fd, data:sub(offset + 1), offset)
+    if not count then
+      return nil, err, code
+    end
+    if count <= 0 then
+      return nil, "zero-byte write"
+    end
+    offset = offset + count
+  end
+  return uv.fs_fsync(fd)
+end
+
+--- Create and synchronize a file, refusing to replace an existing entry.
+--- On write, sync or close failure, attempt to remove the newly created file.
+---@param path string
+---@param data string Raw file contents
+---@param opts? { mode?: integer } Creation permissions, default 0600, subject to the process umask
+---@return true? written
+---@return string? error
+---@return string? code libuv error code when available
+function M.write_exclusive(path, data, opts)
+  assert(type(path) == "string" and path ~= "" and not path:find("\0", 1, true), "expected a non-empty path")
+  assert(type(data) == "string", "expected file contents as a string")
+  assert(opts == nil or type(opts) == "table", "expected write options")
+  local mode = opts and opts.mode
+  if mode == nil then
+    mode = 384
+  end
+  assert(type(mode) == "number" and mode >= 0 and mode <= 4095 and mode % 1 == 0, "expected a file permission mode")
+
+  local fd, open_err, open_code = uv.fs_open(path, "wx", mode)
+  if not fd then
+    return nil, open_err, open_code
+  end
+
+  local ok, written, write_err, write_code = pcall(write_and_sync, fd, data)
+  local closed, close_err, close_code = uv.fs_close(fd)
+  if ok and written and closed then
+    return true
+  end
+
+  local err, code = write_err, write_code
+  if not ok then
+    err = tostring(written)
+  elseif written then
+    err, code = close_err, close_code
+  end
+  local removed, remove_err, remove_code = uv.fs_unlink(path)
+  if not removed and remove_code ~= "ENOENT" then
+    err = ("%s. Could not remove %s: %s"):format(err, path, remove_err)
+  end
+  return nil, err, code
+end
+
 return M

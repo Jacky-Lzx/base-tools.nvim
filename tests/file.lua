@@ -87,3 +87,68 @@ test.run("base-tools.file cancellation closes descriptors and suppresses queued 
   end, 1))
   test.eq(0, calls)
 end)
+
+test.run("base-tools.file creates empty and binary files without overwriting", function()
+  local root = vim.fn.tempname()
+  vim.fn.mkdir(root, "p")
+  local path, empty = root .. "/sample", root .. "/empty"
+  test.eq(true, file.write_exclusive(path, "a\0b", { mode = 420 }))
+  test.eq(true, file.write_exclusive(empty, ""))
+  test.eq(0, vim.uv.fs_stat(empty).size)
+  local overwritten, _, code = file.write_exclusive(path, "new")
+  test.eq(nil, overwritten)
+  test.eq("EEXIST", code)
+  local handle = assert(io.open(path, "rb"))
+  test.eq("a\0b", handle:read("*a"))
+  handle:close()
+  vim.fn.delete(root, "rf")
+end)
+
+test.run("base-tools.file handles short writes and removes failed exclusive files", function()
+  local root = vim.fn.tempname()
+  vim.fn.mkdir(root, "p")
+  local uv = vim.uv
+  local write, sync, close = uv.fs_write, uv.fs_fsync, uv.fs_close
+  local ok, err = xpcall(function()
+    uv.fs_write = function(fd, data, offset)
+      return write(fd, data:sub(1, 2), offset)
+    end
+    local path = root .. "/short"
+    test.eq(true, file.write_exclusive(path, "a\0bcd"))
+    local handle = assert(io.open(path, "rb"))
+    test.eq("a\0bcd", handle:read("*a"))
+    handle:close()
+
+    uv.fs_write = function()
+      return 0
+    end
+    local written, failure = file.write_exclusive(root .. "/zero", "lost")
+    test.eq(nil, written)
+    test.eq("zero-byte write", failure)
+    test.eq(nil, uv.fs_lstat(root .. "/zero"))
+
+    uv.fs_write = write
+    uv.fs_fsync = function()
+      return nil, "sync failed", "EIO"
+    end
+    local synced, sync_error, sync_code = file.write_exclusive(root .. "/sync", "lost")
+    test.eq(nil, synced)
+    test.eq("sync failed", sync_error)
+    test.eq("EIO", sync_code)
+    test.eq(nil, uv.fs_lstat(root .. "/sync"))
+
+    uv.fs_fsync = sync
+    uv.fs_close = function(fd)
+      assert(close(fd))
+      return nil, "close failed", "EIO"
+    end
+    local closed, close_error, close_code = file.write_exclusive(root .. "/close", "lost")
+    test.eq(nil, closed)
+    test.eq("close failed", close_error)
+    test.eq("EIO", close_code)
+    test.eq(nil, uv.fs_lstat(root .. "/close"))
+  end, debug.traceback)
+  uv.fs_write, uv.fs_fsync, uv.fs_close = write, sync, close
+  vim.fn.delete(root, "rf")
+  assert(ok, err)
+end)

@@ -737,7 +737,14 @@ temporary window-local option change. The returned cleanup function can be
 called repeatedly. It restores earlier values when the override still owns the
 option, including when nested overrides are released out of order.
 
-## File reads
+## File I/O
+
+`base_tools.file.write_exclusive(path, bytes, { mode = 384 })` creates and
+synchronizes a regular file. It returns `true` on success or `nil, error, code`
+on an I/O failure. The existing path is preserved if the exclusive open fails.
+A write, synchronization or close failure triggers cleanup of the new file.
+Create parent directories separately.
+
 
 `base_tools.file.read_prefix(path, max_bytes, callback)` reads at most
 `max_bytes` raw bytes from a regular file. The callback runs on Neovim's main
