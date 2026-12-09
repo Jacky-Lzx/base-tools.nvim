@@ -432,6 +432,12 @@ The returned cleanup functions follow the definition order.
 Duplicate names and ownership conflicts are checked before registration.
 If Neovim rejects a later definition, earlier successes remain owned by the registry and can be removed with `delete()`.
 
+For a custom `complete` callback, call
+`require("base_tools.user_command").match_candidates(candidates, lead)` with
+a list of literal candidates and Neovim's current argument prefix. Empty input
+keeps the input order. When `wildoptions` contains `fuzzy`, matches are ranked
+by `matchfuzzy()`. Otherwise, candidates are filtered by prefix.
+
 Use `create_group(name, spec, opts?, buffer?)` when an Ex command selects an action with its first argument.
 
 ```lua

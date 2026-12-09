@@ -110,7 +110,11 @@ local argument_limits = {
   ["+"] = { 1, math.huge },
 }
 
-local function match(candidates, lead)
+---Filter literal completion candidates according to 'wildoptions'.
+---@param candidates string[]
+---@param lead string Current argument prefix from Neovim.
+---@return string[]
+function M.match_candidates(candidates, lead)
   if lead == "" then
     return candidates
   end
@@ -235,7 +239,7 @@ function M.group(name, spec, opts)
     local args = parsed.args
     local index = #args
     if index == 0 then
-      return match(names, lead)
+      return M.match_candidates(names, lead)
     end
 
     local action = actions[args[1]]
@@ -259,7 +263,7 @@ function M.group(name, spec, opts)
 
     local values = vim.tbl_map(escape_candidate, candidates)
 
-    return native and values or match(values, lead)
+    return native and values or M.match_candidates(values, lead)
   end
 
   local function run(args)

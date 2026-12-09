@@ -2,6 +2,23 @@ local test = dofile("tests/support.lua")
 local commands = require("base_tools.user_command")
 local api = vim.api
 
+test.run("base-tools matches literal command completion candidates", function()
+  local candidates = { "backlinks", "follow_link", "link", "search" }
+  local wildoptions = vim.o.wildoptions
+  vim.o.wildoptions = ""
+  local empty = commands.match_candidates(candidates, "")
+  local prefix = commands.match_candidates(candidates, "link")
+  vim.o.wildoptions = "fuzzy"
+  local fuzzy = commands.match_candidates(candidates, "link")
+  local missing = commands.match_candidates(candidates, "zzz")
+  vim.o.wildoptions = wildoptions
+
+  test.eq(candidates, empty)
+  test.eq({ "link" }, prefix)
+  test.eq({ "link", "follow_link", "backlinks" }, fuzzy)
+  test.eq({}, missing)
+end)
+
 test.run("base-tools user command registries isolate global and buffer ownership", function()
   local first, second = commands.new(), commands.new()
   local name = "BaseToolsOwnedCommandFixture"
