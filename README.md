@@ -745,6 +745,12 @@ option, including when nested overrides are released out of order.
 
 ## File I/O
 
+`base_tools.file.write_atomic(path, bytes, { mode = 384 })` writes a sibling
+temporary file and renames it over `path`, replacing an existing file with the
+complete new contents. It returns `true` on success or `nil, error, code` on an
+I/O failure. A failed write or rename removes the temporary and leaves the
+destination unchanged. Create parent directories separately.
+
 `base_tools.file.write_exclusive(path, bytes, { mode = 384 })` creates and
 synchronizes a regular file. It returns `true` on success or `nil, error, code`
 on an I/O failure. The existing path is preserved if the exclusive open fails.

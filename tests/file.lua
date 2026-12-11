@@ -152,3 +152,78 @@ test.run("base-tools.file handles short writes and removes failed exclusive file
   vim.fn.delete(root, "rf")
   assert(ok, err)
 end)
+
+test.run("base-tools.file atomically replaces files through a sibling temporary", function()
+  local root = vim.fn.tempname()
+  vim.fn.mkdir(root, "p")
+  local path, created = root .. "/sample", root .. "/created"
+  local handle = assert(io.open(path, "wb"))
+  assert(handle:write("old"))
+  handle:close()
+
+  local uv = vim.uv
+  local rename = uv.fs_rename
+  local sources, targets = {}, {}
+  local ok, err = xpcall(function()
+    uv.fs_rename = function(from, to)
+      sources[#sources + 1], targets[#targets + 1] = from, to
+      return rename(from, to)
+    end
+    test.eq(true, file.write_atomic(path, "a\0b"))
+    test.eq(true, file.write_atomic(created, ""))
+  end, debug.traceback)
+  uv.fs_rename = rename
+  assert(ok, err)
+
+  test.eq({ path, created }, targets)
+  for index, source in ipairs(sources) do
+    test.eq(root, vim.fs.dirname(source))
+    assert(vim.fs.basename(source):match("^" .. vim.fs.basename(targets[index]) .. "%.tmp%-%d+%-%d+$"))
+  end
+  test.eq(2, #vim.fn.glob(root .. "/*", false, true))
+  test.eq("a\0b", assert(io.open(path, "rb")):read("*a"))
+  test.eq(0, uv.fs_stat(created).size)
+  vim.fn.delete(root, "rf")
+end)
+
+test.run("base-tools.file keeps destinations and removes temporaries on failed replacement", function()
+  local root = vim.fn.tempname()
+  vim.fn.mkdir(root, "p")
+  local path = root .. "/sample"
+  local handle = assert(io.open(path, "wb"))
+  assert(handle:write("old"))
+  handle:close()
+
+  local uv = vim.uv
+  local rename, sync = uv.fs_rename, uv.fs_fsync
+  local ok, err = xpcall(function()
+    uv.fs_fsync = function()
+      return nil, "sync failed", "EIO"
+    end
+    local written, message, code = file.write_atomic(path, "new")
+    test.eq(nil, written)
+    test.eq("sync failed", message)
+    test.eq("EIO", code)
+    test.eq(0, #vim.fn.glob(root .. "/*.tmp-*", false, true))
+    uv.fs_fsync = sync
+
+    local temporary
+    uv.fs_rename = function(from)
+      temporary = from
+      return nil, "rename failed", "EIO"
+    end
+    local replaced, replace_error, replace_code = file.write_atomic(path, "new")
+    test.eq(nil, replaced)
+    test.eq("rename failed", replace_error)
+    test.eq("EIO", replace_code)
+    assert(temporary:match("%.tmp%-%d+%-%d+$"))
+    test.eq(nil, uv.fs_lstat(temporary))
+    test.eq(0, #vim.fn.glob(root .. "/*.tmp-*", false, true))
+    local value = assert(io.open(path, "rb"))
+    test.eq("old", value:read("*a"))
+    value:close()
+  end, debug.traceback)
+  uv.fs_rename, uv.fs_fsync = rename, sync
+  vim.fn.delete(root, "rf")
+  assert(ok, err)
+end)

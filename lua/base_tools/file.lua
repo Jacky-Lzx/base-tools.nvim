@@ -125,4 +125,31 @@ function M.write_exclusive(path, data, opts)
   return nil, err, code
 end
 
+--- Write and synchronize a file by renaming a sibling temporary into place.
+--- Existing destinations are replaced, so readers see the old or the new file
+--- rather than a partial write. On failure the temporary is removed and the
+--- destination is left unchanged unless the rename already succeeded.
+--- Create parent directories separately.
+---@param path string
+---@param data string Raw file contents
+---@param opts? { mode?: integer } Permissions for a new file, default 0600, subject to the process umask
+---@return true? written
+---@return string? error
+---@return string? code libuv error code when available
+function M.write_atomic(path, data, opts)
+  assert(type(path) == "string" and path ~= "" and not path:find("\0", 1, true), "expected a non-empty path")
+  local temporary = path .. ".tmp-" .. uv.os_getpid() .. "-" .. ("%d"):format(uv.hrtime())
+  local written, err, code = M.write_exclusive(temporary, data, opts)
+  if not written then
+    return nil, err, code
+  end
+
+  local renamed, rename_err, rename_code = uv.fs_rename(temporary, path)
+  if not renamed then
+    uv.fs_unlink(temporary)
+    return nil, rename_err, rename_code
+  end
+  return true
+end
+
 return M
