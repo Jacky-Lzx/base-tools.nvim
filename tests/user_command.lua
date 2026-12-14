@@ -321,6 +321,77 @@ test.run("base-tools command groups generate a menu and support overriding items
   vim.ui.select, api.nvim_feedkeys = select, feedkeys
 end)
 
+test.run("base-tools generates action menu labels, variants and visibility", function()
+  local registry = commands.new()
+  local name = "BaseToolsActionMenuFixture"
+  local items, choose, fed, ran
+  local feedkeys = api.nvim_feedkeys
+  api.nvim_feedkeys = function(keys)
+    fed = keys
+  end
+  local cleanup = registry.create_group(name, {
+    default = "menu",
+    menu = {
+      select = function(entries, _, callback)
+        items, choose = entries, callback
+      end,
+    },
+    actions = {
+      { name = "prefill", run = function() end, menu = { label = "Fill command line" } },
+      {
+        name = "action",
+        run = function()
+          ran = "command"
+        end,
+        menu = {
+          {
+            id = "one",
+            label = "First choice",
+            run = function()
+              ran = "one"
+            end,
+          },
+          {
+            id = "two",
+            name = "action two",
+            label = "Second choice",
+            run = function()
+              ran = "two"
+            end,
+          },
+        },
+      },
+      {
+        name = "hidden",
+        run = function()
+          ran = "hidden"
+        end,
+        menu = false,
+      },
+    },
+  })
+  vim.cmd(name)
+  test.eq(
+    { "prefill", "one", "two" },
+    vim.tbl_map(function(item)
+      return item.id
+    end, items)
+  )
+  test.eq("Fill command line", items[1].label)
+  test.eq("action two", items[3].name)
+  choose(items[1])
+  test.eq(":" .. name .. " prefill ", fed)
+  choose(items[3])
+  test.eq("two", ran)
+  vim.cmd(name .. " action")
+  test.eq("command", ran)
+  test.eq({ "hidden" }, vim.fn.getcompletion(name .. " hid", "cmdline"))
+  vim.cmd(name .. " hidden")
+  test.eq("hidden", ran)
+  cleanup()
+  api.nvim_feedkeys = feedkeys
+end)
+
 test.run("base-tools registries can handle exceptions from Lua commands and subcommands", function()
   local context = require("base_tools.context").new("command-fixture.nvim")
   local problem = {}

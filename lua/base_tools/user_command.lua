@@ -84,6 +84,13 @@ end
 ---@field run fun(args: vim.api.keyset.create_user_command.command_args)
 ---@field nargs? 0|1|"?"|"*"|"+" Number of arguments following the action.
 ---@field complete? table<integer, base_tools.UserCommandProvider> Providers by argument position.
+---@field menu? false|base_tools.UserCommandActionMenu|base_tools.UserCommandActionMenu[] Generated menu entries.
+
+---@class base_tools.UserCommandActionMenu
+---@field id? string Defaults to the action name.
+---@field name? string Display name for a custom picker.
+---@field label? string Defaults to the action name.
+---@field run? fun() Runs on selection. Defaults to filling the command line.
 
 ---@class base_tools.UserCommandMenuItem
 ---@field id string
@@ -142,16 +149,35 @@ local function command_menu(name, spec, escape_candidate, check)
   check(menu.items == nil or type(menu.items) == "function", "Expected a command menu items provider")
   check(menu.select == nil or type(menu.select) == "function", "Expected a command menu selector")
 
-  local defaults = {}
+  local defaults, ids = {}, {}
   for _, action in ipairs(spec.actions) do
-    local keys = ":" .. name .. " " .. escape_candidate(action.name) .. " "
-    defaults[#defaults + 1] = {
-      id = action.name,
-      label = action.name,
-      run = function()
+    if action.menu ~= false then
+      local entries = action.menu or {}
+      check(type(entries) == "table", "Invalid menu for " .. action.name)
+      if action.menu == nil or not vim.islist(entries) then
+        entries = { entries }
+      end
+      local keys = ":" .. name .. " " .. escape_candidate(action.name) .. " "
+      local function fill_command_line()
         api.nvim_feedkeys(keys, "n", true)
-      end,
-    }
+      end
+      for _, entry in ipairs(entries) do
+        check(type(entry) == "table", "Invalid menu entry for " .. action.name)
+        local id = entry.id or action.name
+        check(type(id) == "string" and id ~= "", "Expected a menu entry ID")
+        check(not ids[id], "Duplicate menu entry: " .. id)
+        check(entry.name == nil or type(entry.name) == "string", "Expected a menu entry name")
+        check(entry.label == nil or type(entry.label) == "string", "Expected a menu entry label")
+        check(entry.run == nil or type(entry.run) == "function", "Expected a menu entry handler")
+        ids[id] = true
+        defaults[#defaults + 1] = {
+          id = id,
+          name = entry.name,
+          label = entry.label or action.name,
+          run = entry.run or fill_command_line,
+        }
+      end
+    end
   end
 
   return function()

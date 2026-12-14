@@ -474,6 +474,13 @@ the actions in declaration order. Choosing a generated item fills the command
 line with the action and leaves it ready for arguments or confirmation.
 Set `default = "menu"` to open it when no action is supplied.
 
+An action can set `menu = false` to stay available from the command line and
+completion while being hidden from the picker. Set `menu = { label = "…",
+run = callback }` to describe the item and optionally run a callback on
+selection. Without `run`, selection still fills the command line. To present
+several choices for one subcommand, pass a list of menu entries with distinct
+`id` values. Each entry can also set a `name` for a custom picker.
+
 A menu table can set `prompt` and `items(defaults)`. The callback gets a fresh
 copy of the generated items each time the menu opens and returns the list to
 display. Each item has an `id`, a `label` and a `run()` callback. The callback
