@@ -80,6 +80,37 @@ test.run("selection provides direct choice keys and rejects duplicate keys", fun
   assert(not ok and tostring(err):find("Duplicate choice key: f", 1, true))
 end)
 
+test.run("selection and confirmation share theme groups and allow local style overrides", function()
+  local selection_group = "BaseToolsSelectSelected"
+  api.nvim_set_hl(0, selection_group, { link = "Visual" })
+  local function selected_group()
+    local namespace = api.nvim_get_namespaces()["base_tools.select"]
+    local extmarks = api.nvim_buf_get_extmarks(0, namespace, 0, -1, { details = true })
+    return extmarks[1][4].hl_group
+  end
+  local default = select_window.open({ prompt = "Choose", choices = { { label = "One" } } }, function() end)
+  test.eq(selection_group, selected_group())
+  test.eq("Visual", api.nvim_get_hl(0, { name = selection_group, link = true }).link)
+  test.eq("FloatTitle", api.nvim_get_hl(0, { name = "BaseToolsSelectTitle", link = true }).link)
+  assert(vim.wo.winhighlight:find("FloatBorder:BaseToolsSelectBorder", 1, true))
+  default.cancel()
+
+  local custom = select_window.confirm({
+    prompt = "Continue?",
+    style = {
+      border = "single",
+      winblend = 15,
+      winhighlight = "Normal:NormalFloat",
+      selected_hl = "Visual",
+    },
+  }, function() end)
+  test.eq("┌", api.nvim_win_get_config(0).border[1])
+  test.eq(15, vim.wo.winblend)
+  test.eq("Normal:NormalFloat", vim.wo.winhighlight)
+  test.eq("Visual", selected_group())
+  custom.cancel()
+end)
+
 test.run("confirmation uses a safe default and reports a boolean after cleanup", function()
   local origin = api.nvim_get_current_win()
   for _, case in ipairs({ { "<CR>", false }, { "y", true }, { "n", false }, { "<Esc>", false } }) do

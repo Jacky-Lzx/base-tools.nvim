@@ -101,6 +101,13 @@ choices, and Esc cancels. The callback receives true if accepted and false if
 rejected or cancelled. It runs once after cleanup, and the returned handle
 also supports `cancel()`.
 
+Colorschemes can customize both windows through the highlight groups
+`BaseToolsSelectNormal`, `BaseToolsSelectBorder`, `BaseToolsSelectTitle` and
+`BaseToolsSelectSelected`. Their defaults link to `NormalFloat`, `FloatBorder`,
+`FloatTitle` and `PmenuSel`. For a single window, pass
+`style = { border = "single", winblend = 10 }`, or set `style.winhighlight`
+and `style.selected_hl` to use different highlight groups.
+
 ## Local paths
 
 `base_tools.path.absolute(value, { cwd = directory })` makes a local pathname

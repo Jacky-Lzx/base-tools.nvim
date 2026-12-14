@@ -5,6 +5,21 @@ local layout = require("base_tools.input.layout")
 local ns = api.nvim_create_namespace("base_tools.select")
 local M = {}
 
+local default_highlights = {
+  BaseToolsSelectNormal = "NormalFloat",
+  BaseToolsSelectBorder = "FloatBorder",
+  BaseToolsSelectTitle = "FloatTitle",
+  BaseToolsSelectSelected = "PmenuSel",
+}
+local default_winhighlight =
+  "Normal:BaseToolsSelectNormal,FloatBorder:BaseToolsSelectBorder,FloatTitle:BaseToolsSelectTitle"
+
+---@class base_tools.SelectStyle
+---@field border? string|string[] Float border. Defaults to "rounded".
+---@field winblend? integer Float transparency. Defaults to 0.
+---@field winhighlight? string Window-local highlight remapping.
+---@field selected_hl? string Active choice highlight. Defaults to "BaseToolsSelectSelected".
+
 ---@class base_tools.SelectChoice
 ---@field label string Single-line choice.
 ---@field key? string One ASCII letter or digit that confirms this choice.
@@ -14,6 +29,7 @@ local M = {}
 ---@field choices base_tools.SelectChoice[]
 ---@field default? integer Initially selected choice, defaulting to 1.
 ---@field title? string Border title, defaulting to "Select".
+---@field style? base_tools.SelectStyle
 ---@field context? base_tools.Context
 
 ---@class base_tools.SelectHandle
@@ -58,6 +74,13 @@ function M.open(opts, on_choice)
   check(opts.title == nil or type(opts.title) == "string", "Expected a title string")
   check(type(opts.choices) == "table" and vim.islist(opts.choices) and #opts.choices > 0, "Expected a list of choices")
 
+  check(opts.style == nil or type(opts.style) == "table", "Expected a selection style")
+  local appearance = opts.style or {}
+  check(
+    appearance.selected_hl == nil or type(appearance.selected_hl) == "string" and appearance.selected_hl ~= "",
+    "Expected a selection highlight group"
+  )
+
   local count = #opts.choices
   local selected = opts.default == nil and 1 or opts.default
   check(
@@ -95,6 +118,9 @@ function M.open(opts, on_choice)
     max_height = 14,
     title = " " .. vim.fn.strtrans(opts.title or "Select") .. " ",
     title_pos = "left",
+    border = appearance.border,
+    winblend = appearance.winblend,
+    winhighlight = appearance.winhighlight or default_winhighlight,
   })
 
   local lines, positions
@@ -109,6 +135,10 @@ function M.open(opts, on_choice)
     end, nil, true)
     config.noautocmd = nil
     return config
+  end
+
+  for group, link in pairs(default_highlights) do
+    api.nvim_set_hl(0, group, { default = true, link = link })
   end
 
   local win_options = layout.win_options(style)
@@ -151,7 +181,7 @@ function M.open(opts, on_choice)
     api.nvim_buf_clear_namespace(window.buf, ns, 0, -1)
     api.nvim_buf_set_extmark(window.buf, ns, position.row, position.first, {
       end_col = position.last,
-      hl_group = "PmenuSel",
+      hl_group = appearance.selected_hl or "BaseToolsSelectSelected",
     })
     api.nvim_win_set_cursor(window.win, { position.row + 1, position.first })
   end
@@ -232,6 +262,7 @@ end
 ---@field title? string Border title. Defaults to "Confirm".
 ---@field yes_label? string Affirmative choice. Defaults to "Yes".
 ---@field no_label? string Negative choice. Defaults to "No".
+---@field style? base_tools.SelectStyle
 ---@field context? base_tools.Context
 
 --- Ask for confirmation with the negative choice selected by default.
@@ -248,6 +279,7 @@ function M.confirm(opts, on_choice)
     context = context,
     prompt = opts.prompt,
     title = opts.title == nil and "Confirm" or opts.title,
+    style = opts.style,
     choices = {
       { label = opts.yes_label == nil and "Yes" or opts.yes_label, key = "y" },
       { label = opts.no_label == nil and "No" or opts.no_label, key = "n" },
