@@ -92,14 +92,22 @@ end)
 ```
 
 The callback receives the one-based index or nil on cancellation. It runs once,
-after cleanup. Call `handle.cancel()` to cancel programmatically.
+after cleanup. Call `handle.cancel()` to cancel programmatically. Pass
+`block_global_keymaps = true` to shadow existing global Normal-mode mappings
+inside the window, so typed keys reach the choices instead of plugin
+shortcuts. It defaults to false for `open()`.
 
 Use `base_tools.select.confirm(opts, callback)` for a binary confirmation.
 The default buttons are Yes and No, with No selected. Use `yes_label` and
-`no_label` to customize the labels. The y and n keys activate their respective
-choices, and Esc cancels. The callback receives true if accepted and false if
-rejected or cancelled. It runs once after cleanup, and the returned handle
-also supports `cancel()`.
+`no_label` to customize the labels, and `yes_key` and `no_key` to change the
+single-letter shortcuts (the defaults are y and n; pass false to disable a
+shortcut). The keys activate their respective choices, and Esc cancels. The
+callback receives true if accepted and false if rejected or cancelled. It runs
+once after cleanup, and the returned handle also supports `cancel()`.
+
+Confirmation shadows existing global Normal-mode mappings inside the window by
+default, so shortcuts such as `Alt+h` cannot act on the background layout while
+the dialog is open. Pass `block_global_keymaps = false` to keep them active.
 
 Colorschemes can customize both windows through the highlight groups
 `BaseToolsSelectNormal`, `BaseToolsSelectBorder`, `BaseToolsSelectTitle` and

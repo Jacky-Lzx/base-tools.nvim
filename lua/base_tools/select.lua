@@ -29,11 +29,25 @@ local default_winhighlight =
 ---@field choices base_tools.SelectChoice[]
 ---@field default? integer Initially selected choice, defaulting to 1.
 ---@field title? string Border title, defaulting to "Select".
+---@field block_global_keymaps? boolean Shadow existing global Normal-mode mappings. Defaults to false.
 ---@field style? base_tools.SelectStyle
 ---@field context? base_tools.Context
 
 ---@class base_tools.SelectHandle
 ---@field cancel fun() Close the window and report cancellation.
+
+local function block_global_keymaps(buf)
+  local local_maps = {}
+  for _, mapping in ipairs(api.nvim_buf_get_keymap(buf, "n")) do
+    local_maps[mapping.lhs] = true
+  end
+  for _, mapping in ipairs(api.nvim_get_keymap("n")) do
+    local lhs = mapping.lhs
+    if not local_maps[lhs] and not lhs:find("<Plug>", 1, true) then
+      pcall(vim.keymap.set, "n", lhs, "<Nop>", { buffer = buf })
+    end
+  end
+end
 
 local function content(prompt, labels, width)
   local pad = width >= 8 and "  " or ""
@@ -75,6 +89,10 @@ function M.open(opts, on_choice)
   check(type(opts.choices) == "table" and vim.islist(opts.choices) and #opts.choices > 0, "Expected a list of choices")
 
   check(opts.style == nil or type(opts.style) == "table", "Expected a selection style")
+  check(
+    opts.block_global_keymaps == nil or type(opts.block_global_keymaps) == "boolean",
+    "Expected a boolean for block_global_keymaps"
+  )
   local appearance = opts.style or {}
   check(
     appearance.selected_hl == nil or type(appearance.selected_hl) == "string" and appearance.selected_hl ~= "",
@@ -197,6 +215,9 @@ function M.open(opts, on_choice)
 
   local ok, err = pcall(function()
     draw()
+    if opts.block_global_keymaps then
+      block_global_keymaps(window.buf)
+    end
     local function move(offset)
       selected = (selected - 1 + offset) % count + 1
       highlight()
@@ -262,8 +283,18 @@ end
 ---@field title? string Border title. Defaults to "Confirm".
 ---@field yes_label? string Affirmative choice. Defaults to "Yes".
 ---@field no_label? string Negative choice. Defaults to "No".
+---@field yes_key? string|false Affirmative shortcut. Defaults to "y". Pass false to disable it.
+---@field no_key? string|false Negative shortcut. Defaults to "n". Pass false to disable it.
+---@field block_global_keymaps? boolean Shadow existing global Normal-mode mappings. Defaults to true.
 ---@field style? base_tools.SelectStyle
 ---@field context? base_tools.Context
+
+local function shortcut(value, fallback)
+  if value == nil then
+    return fallback
+  end
+  return value or nil
+end
 
 --- Ask for confirmation with the negative choice selected by default.
 --- The callback receives true on acceptance or false on rejection or cancellation.
@@ -280,9 +311,10 @@ function M.confirm(opts, on_choice)
     prompt = opts.prompt,
     title = opts.title == nil and "Confirm" or opts.title,
     style = opts.style,
+    block_global_keymaps = opts.block_global_keymaps == nil and true or opts.block_global_keymaps,
     choices = {
-      { label = opts.yes_label == nil and "Yes" or opts.yes_label, key = "y" },
-      { label = opts.no_label == nil and "No" or opts.no_label, key = "n" },
+      { label = opts.yes_label == nil and "Yes" or opts.yes_label, key = shortcut(opts.yes_key, "y") },
+      { label = opts.no_label == nil and "No" or opts.no_label, key = shortcut(opts.no_key, "n") },
     },
     default = 2,
   }, function(index)

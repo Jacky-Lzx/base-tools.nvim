@@ -140,3 +140,86 @@ test.run("confirmation uses a safe default and reports a boolean after cleanup",
   press("<CR>")
   test.eq(true, result)
 end)
+
+test.run("confirmation blocks global normal mappings by default and can opt out", function()
+  local global = 0
+  vim.keymap.set("n", "<F5>", function()
+    global = global + 1
+  end)
+
+  local handle = select_window.confirm({ prompt = "Continue?" }, function() end)
+  local mappings = {}
+  for _, mapping in ipairs(api.nvim_buf_get_keymap(0, "n")) do
+    mappings[mapping.lhs] = mapping
+  end
+  test.eq("", mappings["<F5>"].rhs)
+  test.eq(nil, mappings["<F5>"].callback)
+  handle.cancel()
+  test.eq(0, global)
+
+  press("<F5>")
+  test.eq(1, global)
+
+  handle = select_window.open({ prompt = "Choose", choices = { { label = "One" } } }, function() end)
+  press("<F5>")
+  test.eq(2, global)
+  handle.cancel()
+
+  handle = select_window.confirm({ prompt = "Continue?", block_global_keymaps = false }, function() end)
+  press("<F5>")
+  test.eq(3, global)
+  handle.cancel()
+
+  local ok, err = pcall(select_window.confirm, { prompt = "Continue?", block_global_keymaps = "yes" }, function() end)
+  assert(not ok and tostring(err):find("Expected a boolean for block_global_keymaps", 1, true))
+  vim.keymap.del("n", "<F5>")
+end)
+
+test.run("confirmation accepts configurable and disabled choice shortcuts", function()
+  local handled = 0
+  vim.keymap.set("n", "y", function()
+    handled = handled + 1
+  end)
+
+  local result
+  local handle = select_window.confirm({ prompt = "Continue?" }, function(accepted)
+    result = accepted
+  end)
+  press("y")
+  test.eq(true, result)
+  test.eq(0, handled)
+  handle.cancel()
+  vim.keymap.del("n", "y")
+
+  local custom
+  handle = select_window.confirm({ prompt = "Continue?", yes_key = "d", no_key = "c" }, function(accepted)
+    custom = accepted
+  end)
+  local mapped = {}
+  for _, mapping in ipairs(api.nvim_buf_get_keymap(0, "n")) do
+    mapped[mapping.lhs] = mapping.callback
+  end
+  test.eq(nil, mapped["y"])
+  test.eq(nil, mapped["n"])
+  assert(mapped["d"] ~= nil and mapped["c"] ~= nil)
+  press("D")
+  test.eq(true, custom)
+  handle.cancel()
+
+  local disabled
+  handle = select_window.confirm({ prompt = "Continue?", yes_key = false, no_key = false }, function(accepted)
+    disabled = accepted
+  end)
+  mapped = {}
+  for _, mapping in ipairs(api.nvim_buf_get_keymap(0, "n")) do
+    mapped[mapping.lhs] = mapping.callback
+  end
+  test.eq(nil, mapped["y"])
+  test.eq(nil, mapped["n"])
+  press("<Esc>")
+  test.eq(false, disabled)
+  handle.cancel()
+
+  local ok, err = pcall(select_window.confirm, { prompt = "Continue?", yes_key = "n", no_key = "n" }, function() end)
+  assert(not ok and tostring(err):find("Duplicate choice key: n", 1, true))
+end)
