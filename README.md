@@ -75,8 +75,9 @@ while active and restore its configured label when the feedback clears.
 
 Use `base_tools.select.open()` for a small list of choices. The window arranges
 choices horizontally when they fit and stacks them on narrow screens. Arrow
-keys move the selection, Enter confirms, and Esc cancels. A choice can also
-define a single-letter or digit shortcut.
+keys and `h`/`l` move the selection, Enter confirms, and Esc cancels. A choice
+can define a single-letter or digit shortcut, which takes precedence over a
+navigation key with the same binding.
 
 ```lua
 local handle = require("base_tools.select").open({
@@ -103,7 +104,10 @@ The default buttons are Yes and No, with No selected. Use `yes_label` and
 single-letter shortcuts (the defaults are y and n; pass false to disable a
 shortcut). The keys activate their respective choices, and Esc cancels. The
 callback receives true if accepted and false if rejected or cancelled. It runs
-once after cleanup, and the returned handle also supports `cancel()`.
+once after cleanup, and the returned handle also supports `cancel()`. The confirmation cursor is hidden while the window
+has focus and restored when it loses focus. In the TUI, hiding requires
+`termguicolors` and terminal cursor-visibility support. Set
+`style = { hide_cursor = false }` to keep it visible.
 
 Confirmation shadows existing global Normal-mode mappings inside the window by
 default, so shortcuts such as `Alt+h` cannot act on the background layout while

@@ -19,6 +19,7 @@ local default_winhighlight =
 ---@field winblend? integer Float transparency. Defaults to 0.
 ---@field winhighlight? string Window-local highlight remapping.
 ---@field selected_hl? string Active choice highlight. Defaults to "BaseToolsSelectSelected".
+---@field hide_cursor? boolean Hide the Normal-mode cursor while focused. Defaults to true for confirm().
 
 ---@class base_tools.SelectChoice
 ---@field label string Single-line choice.
@@ -94,6 +95,10 @@ function M.open(opts, on_choice)
     "Expected a boolean for block_global_keymaps"
   )
   local appearance = opts.style or {}
+  check(
+    appearance.hide_cursor == nil or type(appearance.hide_cursor) == "boolean",
+    "Expected a boolean for hide_cursor"
+  )
   check(
     appearance.selected_hl == nil or type(appearance.selected_hl) == "string" and appearance.selected_hl ~= "",
     "Expected a selection highlight group"
@@ -173,12 +178,20 @@ function M.open(opts, on_choice)
     win_options = win_options,
   })
   local group
+  local previous_cursor, hidden_cursor
   local settled = false
+  local function restore_cursor()
+    if hidden_cursor and vim.o.guicursor == hidden_cursor then
+      vim.o.guicursor = previous_cursor
+    end
+    hidden_cursor = nil
+  end
   local function release()
     if settled then
       return false
     end
     settled = true
+    restore_cursor()
     if group then
       api.nvim_del_augroup_by_id(group)
     end
@@ -222,15 +235,19 @@ function M.open(opts, on_choice)
       selected = (selected - 1 + offset) % count + 1
       highlight()
     end
-    for _, key in ipairs({ "<Left>", "<Up>" }) do
-      map(key, function()
-        move(-1)
-      end, "Previous choice")
+    for _, key in ipairs({ "<Left>", "<Up>", "h" }) do
+      if not keys[key] then
+        map(key, function()
+          move(-1)
+        end, "Previous choice")
+      end
     end
-    for _, key in ipairs({ "<Right>", "<Down>" }) do
-      map(key, function()
-        move(1)
-      end, "Next choice")
+    for _, key in ipairs({ "<Right>", "<Down>", "l" }) do
+      if not keys[key] then
+        map(key, function()
+          move(1)
+        end, "Next choice")
+      end
     end
     map("<CR>", function()
       finish(selected)
@@ -251,6 +268,7 @@ function M.open(opts, on_choice)
       group = group,
       buffer = window.buf,
       callback = function()
+        restore_cursor()
         vim.schedule(cancel)
       end,
     })
@@ -258,6 +276,7 @@ function M.open(opts, on_choice)
       group = group,
       pattern = tostring(window.win),
       callback = function()
+        restore_cursor()
         vim.schedule(cancel)
       end,
     })
@@ -269,6 +288,14 @@ function M.open(opts, on_choice)
         end
       end,
     })
+    if appearance.hide_cursor then
+      local cursor_group = "BaseToolsSelectHiddenCursor"
+      api.nvim_set_hl(0, cursor_group, { reverse = true, blend = 100 })
+      previous_cursor = vim.o.guicursor
+      local prefix = previous_cursor == "" and "" or previous_cursor .. ","
+      hidden_cursor = prefix .. "n:" .. cursor_group .. "/" .. cursor_group
+      vim.o.guicursor = hidden_cursor
+    end
   end)
   if not ok then
     release()
@@ -306,11 +333,12 @@ function M.confirm(opts, on_choice)
   local check = Context.checker(context, "select.confirm")
   check(type(opts) == "table", "Expected confirmation options")
   check(type(on_choice) == "function", "Expected a confirmation callback")
+  check(opts.style == nil or type(opts.style) == "table", "Expected a selection style")
   return M.open({
     context = context,
     prompt = opts.prompt,
     title = opts.title == nil and "Confirm" or opts.title,
-    style = opts.style,
+    style = vim.tbl_extend("force", { hide_cursor = true }, opts.style or {}),
     block_global_keymaps = opts.block_global_keymaps == nil and true or opts.block_global_keymaps,
     choices = {
       { label = opts.yes_label == nil and "Yes" or opts.yes_label, key = shortcut(opts.yes_key, "y") },

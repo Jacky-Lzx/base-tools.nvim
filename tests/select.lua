@@ -141,6 +141,52 @@ test.run("confirmation uses a safe default and reports a boolean after cleanup",
   test.eq(true, result)
 end)
 
+test.run("confirmation hides and restores the cursor and navigates with h and l", function()
+  local original = vim.o.guicursor
+  for _, cursor in ipairs({ "", "n:block,i:ver25" }) do
+    vim.o.guicursor = cursor
+    local result
+    select_window.confirm({ prompt = "Continue?" }, function(accepted)
+      test.eq(cursor, vim.o.guicursor)
+      result = accepted
+    end)
+    assert(vim.o.guicursor:find("BaseToolsSelectHiddenCursor", 1, true))
+    test.eq(100, api.nvim_get_hl(0, { name = "BaseToolsSelectHiddenCursor" }).blend)
+    press("h")
+    press("l")
+    press("<CR>")
+    test.eq(false, result)
+
+    select_window.confirm({ prompt = "Continue?" }, function(accepted)
+      result = accepted
+    end)
+    press("h")
+    press("<CR>")
+    test.eq(true, result)
+    test.eq(cursor, vim.o.guicursor)
+  end
+
+  local handle = select_window.confirm({ prompt = "Continue?", style = { hide_cursor = false } }, function() end)
+  test.eq("n:block,i:ver25", vim.o.guicursor)
+  handle.cancel()
+
+  local origin = api.nvim_get_current_win()
+  handle = select_window.confirm({ prompt = "Continue?" }, function() end)
+  api.nvim_set_current_win(origin)
+  test.eq("n:block,i:ver25", vim.o.guicursor)
+  handle.cancel()
+
+  local result
+  select_window.confirm({ prompt = "Continue?", yes_key = "h" }, function(accepted)
+    result = accepted
+  end)
+  vim.o.guicursor = "n:ver25"
+  press("h")
+  test.eq(true, result)
+  test.eq("n:ver25", vim.o.guicursor)
+  vim.o.guicursor = original
+end)
+
 test.run("confirmation blocks global normal mappings by default and can opt out", function()
   local global = 0
   vim.keymap.set("n", "<F5>", function()
