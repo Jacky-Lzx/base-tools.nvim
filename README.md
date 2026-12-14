@@ -439,6 +439,9 @@ keeps the input order. When `wildoptions` contains `fuzzy`, matches are ranked
 by `matchfuzzy()`. Otherwise, candidates are filtered by prefix.
 
 Use `create_group(name, spec, opts?, buffer?)` when an Ex command selects an action with its first argument.
+Inside an action callback, `base_tools.user_command.raw_tail(args)` returns the
+original text after the action name, preserving internal spaces and backslashes.
+It returns `nil` when the action has no arguments.
 
 ```lua
 commands.create_group("Example", {
@@ -744,6 +747,10 @@ called repeatedly. It restores earlier values when the override still owns the
 option, including when nested overrides are released out of order.
 
 ## File I/O
+
+`base_tools.file.read_all(path)` reads the complete file as raw bytes
+synchronously. It returns a string on success or `nil, error` on an I/O failure.
+Use it for files small enough to read on the editor thread.
 
 `base_tools.file.write_atomic(path, bytes, { mode = 384 })` writes a sibling
 temporary file and renames it over `path`, replacing an existing file with the

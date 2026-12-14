@@ -110,6 +110,15 @@ local argument_limits = {
   ["+"] = { 1, math.huge },
 }
 
+---Return the original argument text after a command group's action name.
+---Preserve spaces and backslashes within the argument text.
+---@param args vim.api.keyset.create_user_command.command_args
+---@return string? arguments
+function M.raw_tail(args)
+  local tail = args.args:match("^%s*%S+%s+(.*)$")
+  return tail ~= "" and tail or nil
+end
+
 ---Filter literal completion candidates according to 'wildoptions'.
 ---@param candidates string[]
 ---@param lead string Current argument prefix from Neovim.

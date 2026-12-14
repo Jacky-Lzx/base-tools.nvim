@@ -1,6 +1,28 @@
 local uv = vim.uv
 local M = {}
 
+--- Read a file synchronously without translating line endings or zero bytes.
+---@param path string
+---@return string? data
+---@return string? error
+function M.read_all(path)
+  assert(type(path) == "string" and path ~= "" and not path:find("\0", 1, true), "expected a non-empty path")
+  local handle, open_err = io.open(path, "rb")
+  if not handle then
+    return nil, open_err
+  end
+
+  local data, read_err = handle:read("*a")
+  local closed, close_err = handle:close()
+  if not data then
+    return nil, read_err
+  end
+  if not closed then
+    return nil, close_err
+  end
+  return data
+end
+
 --- Read up to max_bytes from a regular file without blocking the editor.
 --- The callback runs on Neovim's main loop. Cancelling suppresses delivery and
 --- stops the remaining I/O stages once the in-flight stage returns.

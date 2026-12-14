@@ -2,6 +2,27 @@ local test = dofile("tests/support.lua")
 local commands = require("base_tools.user_command")
 local api = vim.api
 
+test.run("base-tools command groups expose the original argument tail", function()
+  local name = "BaseToolsRawTailFixture"
+  local tail
+  local cleanup = commands.new().create_group(name, {
+    actions = {
+      {
+        name = "open",
+        run = function(args)
+          tail = commands.raw_tail(args)
+        end,
+      },
+    },
+  })
+  vim.cmd(name .. [[ open   name  with\ spaces and\\slashes]])
+  test.eq([[name  with\ spaces and\\slashes]], tail)
+  vim.cmd(name .. " open")
+  test.eq(nil, tail)
+  test.eq(nil, commands.raw_tail({ args = "open  \t" }))
+  cleanup()
+end)
+
 test.run("base-tools matches literal command completion candidates", function()
   local candidates = { "backlinks", "follow_link", "link", "search" }
   local wildoptions = vim.o.wildoptions

@@ -1,6 +1,21 @@
 local test = dofile("tests/support.lua")
 local file = require("base_tools.file")
 
+test.run("base-tools.file reads exact bytes and reports missing files", function()
+  local root = vim.fn.tempname()
+  vim.fn.mkdir(root, "p")
+  local path, empty = root .. "/sample", root .. "/empty"
+  local bytes = "a\r\nb\0c\r非\n"
+  assert(file.write_exclusive(path, bytes))
+  assert(file.write_exclusive(empty, ""))
+  test.eq(bytes, file.read_all(path))
+  test.eq("", file.read_all(empty))
+  local missing, err = file.read_all(root .. "/missing")
+  test.eq(nil, missing)
+  test.eq("string", type(err))
+  vim.fn.delete(root, "rf")
+end)
+
 test.run("base-tools.file reads a bounded regular-file prefix", function()
   local root = vim.fn.tempname()
   vim.fn.mkdir(root, "p")
