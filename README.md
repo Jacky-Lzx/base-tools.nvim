@@ -102,7 +102,11 @@ Use `base_tools.select.confirm(opts, callback)` for a binary confirmation.
 The default buttons are Yes and No, with No selected. Use `yes_label` and
 `no_label` to customize the labels, and `yes_key` and `no_key` to change the
 single-letter shortcuts (the defaults are y and n; pass false to disable a
-shortcut). The keys activate their respective choices, and Esc cancels. The
+shortcut). Each enabled shortcut appears in parentheses after its label, as in
+`Yes (y)` and `No (n)`. Only the key character is underlined (`BaseToolsSelectShortcut`).
+Set `style.show_shortcuts` to hide these hints in `confirm()` or show them in
+`open()` by passing `false` or `true`, respectively.
+The keys activate their respective choices, and Esc cancels. The
 callback receives true if accepted and false if rejected or cancelled. It runs
 once after cleanup, and the returned handle also supports `cancel()`. The confirmation cursor is hidden while the window
 has focus and restored when it loses focus. In the TUI, hiding requires

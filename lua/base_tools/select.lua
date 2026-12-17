@@ -3,6 +3,7 @@ local Context = require("base_tools.context")
 local float = require("base_tools.float")
 local layout = require("base_tools.input.layout")
 local ns = api.nvim_create_namespace("base_tools.select")
+local shortcut_ns = api.nvim_create_namespace("base_tools.select.shortcuts")
 local M = {}
 
 local default_highlights = {
@@ -19,6 +20,7 @@ local default_winhighlight =
 ---@field winblend? integer Float transparency. Defaults to 0.
 ---@field winhighlight? string Window-local highlight remapping.
 ---@field selected_hl? string Active choice highlight. Defaults to "BaseToolsSelectSelected".
+---@field show_shortcuts? boolean Show underlined shortcuts after labels. Defaults to true for confirm().
 ---@field hide_cursor? boolean Hide the Normal-mode cursor while focused. Defaults to true for confirm().
 
 ---@class base_tools.SelectChoice
@@ -104,13 +106,18 @@ function M.open(opts, on_choice)
     "Expected a selection highlight group"
   )
 
+  check(
+    appearance.show_shortcuts == nil or type(appearance.show_shortcuts) == "boolean",
+    "Expected a boolean for show_shortcuts"
+  )
+
   local count = #opts.choices
   local selected = opts.default == nil and 1 or opts.default
   check(
     type(selected) == "number" and selected % 1 == 0 and selected >= 1 and selected <= count,
     "Default choice is out of range"
   )
-  local labels, keys = {}, {}
+  local labels, keys, offsets = {}, {}, {}
   for index, choice in ipairs(opts.choices) do
     check(
       type(choice) == "table"
@@ -119,13 +126,19 @@ function M.open(opts, on_choice)
         and not choice.label:find("[\r\n]"),
       "Expected a single-line choice label"
     )
-    labels[index] = " " .. vim.fn.strtrans(choice.label) .. " "
+    local label = " " .. vim.fn.strtrans(choice.label)
     if choice.key ~= nil then
       check(type(choice.key) == "string" and choice.key:match("^[a-zA-Z0-9]$"), "Expected an ASCII letter or digit")
       local key = choice.key:lower()
       check(keys[key] == nil, "Duplicate choice key: " .. key)
       keys[key] = index
+      if appearance.show_shortcuts then
+        label = label .. " ("
+        offsets[index] = #label
+        label = label .. choice.key .. ")"
+      end
     end
+    labels[index] = label .. " "
   end
 
   local prompt = vim.tbl_map(vim.fn.strtrans, vim.split(opts.prompt, "\n", { plain = true }))
@@ -163,6 +176,8 @@ function M.open(opts, on_choice)
   for group, link in pairs(default_highlights) do
     api.nvim_set_hl(0, group, { default = true, link = link })
   end
+
+  api.nvim_set_hl(0, "BaseToolsSelectShortcut", { default = true, underline = true })
 
   local win_options = layout.win_options(style)
   win_options.wrap = true
@@ -220,6 +235,16 @@ function M.open(opts, on_choice)
     vim.bo[window.buf].modifiable = true
     api.nvim_buf_set_lines(window.buf, 0, -1, false, lines)
     vim.bo[window.buf].modifiable = false
+    api.nvim_buf_clear_namespace(window.buf, shortcut_ns, 0, -1)
+    for index, offset in pairs(offsets) do
+      local position = positions[index]
+      local col = position.first + offset
+      api.nvim_buf_set_extmark(window.buf, shortcut_ns, position.row, col, {
+        end_col = col + 1,
+        hl_group = "BaseToolsSelectShortcut",
+        priority = 110,
+      })
+    end
     highlight()
   end
   local function map(key, action, desc)
@@ -338,7 +363,7 @@ function M.confirm(opts, on_choice)
     context = context,
     prompt = opts.prompt,
     title = opts.title == nil and "Confirm" or opts.title,
-    style = vim.tbl_extend("force", { hide_cursor = true }, opts.style or {}),
+    style = vim.tbl_extend("force", { hide_cursor = true, show_shortcuts = true }, opts.style or {}),
     block_global_keymaps = opts.block_global_keymaps == nil and true or opts.block_global_keymaps,
     choices = {
       { label = opts.yes_label == nil and "Yes" or opts.yes_label, key = shortcut(opts.yes_key, "y") },

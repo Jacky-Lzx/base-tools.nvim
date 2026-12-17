@@ -23,6 +23,7 @@ test.run("selection keeps its prompt and returns the chosen index after closing"
   local before = api.nvim_buf_get_lines(buf, 0, -1, false)
   test.eq(false, vim.bo[buf].modifiable)
   assert(table.concat(before, "\n"):find("Delete this file?", 1, true))
+  assert(not table.concat(before):find("(y)", 1, true))
   local default_column = api.nvim_win_get_cursor(win)[2]
   press("<Left>")
   assert(api.nvim_win_get_cursor(win)[2] < default_column)
@@ -120,7 +121,7 @@ test.run("confirmation uses a safe default and reports a boolean after cleanup",
       result, calls = accepted, calls + 1
     end)
     local text = table.concat(api.nvim_buf_get_lines(0, 0, -1, false), "\n")
-    assert(text:match("Yes%s+No"))
+    assert(text:match("Yes %(y%)%s+No %(n%)"))
     press(case[1])
     test.eq(case[2], result)
     handle.cancel()
@@ -135,7 +136,7 @@ test.run("confirmation uses a safe default and reports a boolean after cleanup",
     end
   )
   local text = table.concat(api.nvim_buf_get_lines(0, 0, -1, false), "\n")
-  assert(text:match("Modify%s+Cancel"))
+  assert(text:match("Modify %(y%)%s+Cancel %(n%)"))
   press("<Left>")
   press("<CR>")
   test.eq(true, result)
@@ -219,6 +220,30 @@ test.run("confirmation blocks global normal mappings by default and can opt out"
   local ok, err = pcall(select_window.confirm, { prompt = "Continue?", block_global_keymaps = "yes" }, function() end)
   assert(not ok and tostring(err):find("Expected a boolean for block_global_keymaps", 1, true))
   vim.keymap.del("n", "<F5>")
+end)
+
+test.run("confirmation underlines only enabled shortcut characters across redraws", function()
+  local handle = select_window.confirm({
+    prompt = "Continue?",
+    yes_label = "删除",
+    yes_key = "D",
+    no_key = false,
+  }, function() end)
+  local ns = api.nvim_get_namespaces()["base_tools.select.shortcuts"]
+  local function check_shortcut()
+    local marks = api.nvim_buf_get_extmarks(0, ns, 0, -1, { details = true })
+    test.eq(1, #marks)
+    local _, row, col, details = unpack(marks[1])
+    local line = api.nvim_buf_get_lines(0, row, row + 1, false)[1]
+    assert(line:match("删除 %(D%)%s+No%s*$"))
+    test.eq("D", line:sub(col + 1, details.end_col))
+    test.eq(true, api.nvim_get_hl(0, { name = details.hl_group }).underline)
+  end
+  check_shortcut()
+  press("h")
+  api.nvim_exec_autocmds("VimResized", {})
+  check_shortcut()
+  handle.cancel()
 end)
 
 test.run("confirmation accepts configurable and disabled choice shortcuts", function()
