@@ -39,10 +39,15 @@ test.describe("nested", function()
   end)
 end)
 local counts = test.run()
-assert(counts.passed == 1 and counts.skipped == 1)
-assert(table.concat(log, ",") == "start,outer,inner,out,done,outer,inner,out,done,end")
+if not vim.g.base_test_filter then
+  assert(counts.passed == 1 and counts.skipped == 1)
+  assert(table.concat(log, ",") == "start,outer,inner,out,done,outer,inner,out,done,end")
+end
 test.it("registry reset", record("reset"))
-assert(test.run().passed == 1 and log[#log] == "reset")
+local reset = test.run()
+if not vim.g.base_test_filter then
+  assert(reset.passed == 1 and log[#log] == "reset")
+end
 
 -- Exercise the process exit contract independently of the assertions under test.
 local function failure_probe(source)
@@ -182,4 +187,6 @@ test.describe("hook contexts", function()
   end)
 end)
 test.run()
-assert(table.concat(sequence, ",") == "second,first,group")
+if not vim.g.base_test_filter then
+  assert(table.concat(sequence, ",") == "second,first,group")
+end

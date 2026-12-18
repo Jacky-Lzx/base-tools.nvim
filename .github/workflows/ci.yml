@@ -13,4 +13,4 @@ jobs:
           mkdir "$RUNNER_TEMP/neovim"
           tar -xzf "$RUNNER_TEMP/neovim.tar.gz" -C "$RUNNER_TEMP/neovim" --strip-components=1
           echo "$RUNNER_TEMP/neovim/bin" >> "$GITHUB_PATH"
-      - run: nvim --headless -u NONE -i NONE -n -l tests/test.lua
+      - run: nvim -l tests/run.lua all

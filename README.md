@@ -978,21 +978,33 @@ When the Markdown parser is unavailable, it recognizes simple backtick and tilde
 
 ## Development
 
-Run from the repository root:
+Run the suite from the repository root with `nvim -l tests/run.lua all`.
+The runner discovers Lua scripts under `tests/unit`, `tests/tui` and
+`tests/integration`. The default suites are unit and tui. Benchmarks in
+`tests/bench` require explicit selection. Each file runs in a fresh editor
+with isolated XDG directories and a 90-second deadline. Unix process cleanup
+uses `ps` to find workers that started a separate session.
 
 ```sh
-nvim --headless -u NONE -i NONE -n -l tests/test.lua
+nvim -l tests/run.lua --list
+nvim -l tests/run.lua --check
+nvim -l tests/run.lua unit/text
+nvim -l tests/run.lua unit --filter "restart and cancel"
+nvim -l tests/run.lua all --output /tmp/base-test-results
 ```
 
-Run each module on its own with the corresponding test file.
+Use a new output directory for logs and `summary.json`. Failures retain
+artifacts automatically. `--keep` retains successful runs. `--filter` matches
+literal substrings of file names or full test names. Unmatched filters fail.
+Use a file selector to avoid evaluating unrelated scripts.
 
-```sh
-nvim --headless -u NONE -i NONE -n -l tests/text.lua
-nvim --headless -u NONE -i NONE -n -l tests/float.lua
-nvim --headless -u NONE -i NONE -n -l tests/scrollbar.lua
-nvim --headless -u NONE -i NONE -n -l tests/preview.lua
-nvim --headless -u NONE -i NONE -n -l tests/border_labels.lua
-```
+Consumers call `require("base_tools.test.runner").run(config)` with a
+repository `root`, optional runtime `paths`, `default` suites, `timeouts`
+keyed by suite/file in milliseconds, and `fixtures` keyed by sibling name.
+Each fixture specifies a GitHub `repository`, a 40-character `revision` and
+an optional absolute `path`. Map suite/file names to lists of fixture names
+in `requires`. Only the explicit `fixtures` command downloads dependencies.
+Use `--locked` to reject missing, dirty or mismatched checkouts.
 
 ### Writing plugin tests
 
@@ -1042,3 +1054,15 @@ callbacks in reverse order even on failure or skip.
   `test.eventually(check, opts?)` retries a throwing assertion and reports
   the last error. Options include `timeout` (1000 ms), `interval` (10 ms)
   and `message`. Keep retry callbacks free of side effects.
+
+### Terminal tests
+
+Use `t:terminal({width=110, height=30})` for a real PTY. Send literal bytes
+with `:type(text)` and a single terminal key with `:press(key)` (arrows,
+Enter as `<CR>`, Escape, Tab, Backspace, F6 and Ctrl-letter combinations).
+Read the running editor over RPC with `:eval(expr)`, `:command(cmd)`,
+`:lua(code, ...)` or `:screen()`. Functions passed to `:lua` must not capture
+locals. Pass data as arguments instead. Synchronize with `:wait_mode(mode)`,
+`:wait_text(text)` or `:wait(predicate, message)`. Use `:resize(cols, rows)`,
+`:close()` and `:restart(opts?)` to exercise terminal and editor lifecycle.
+Options include `cwd`, `env`, `args`, startup Lua `init` and `timeout` in ms.

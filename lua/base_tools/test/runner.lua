@@ -140,6 +140,11 @@ function M.run(config, args)
       vim.fn.writefile({ output }, dir .. "/output.log")
     end
     local cases = reporter.read(dir)
+    if passed and not case.filter and #cases == 0 then
+      passed = false
+      output = output .. "\nNo tests reported. Did the file call test.run()?"
+      vim.fn.writefile(vim.split(output, "\n"), dir .. "/output.log", "b")
+    end
     for _, entry in ipairs(cases) do
       summary.tests[entry.status] = summary.tests[entry.status] + 1
       if entry.status == "failed" then

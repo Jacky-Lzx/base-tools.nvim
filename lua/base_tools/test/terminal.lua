@@ -1,8 +1,17 @@
 -- Input goes through the PTY. RPC inspects the same running TUI.
 local Terminal = {}
 Terminal.__index = Terminal
-local keys =
-  { CR = "\r", Esc = "\27", Tab = "\t", BS = "\127", Up = "\27[A", Down = "\27[B", Left = "\27[D", Right = "\27[C", F6 = "\27[17~" }
+local keys = {
+  CR = "\r",
+  Esc = "\27",
+  Tab = "\t",
+  BS = "\127",
+  Up = "\27[A",
+  Down = "\27[B",
+  Left = "\27[D",
+  Right = "\27[C",
+  F6 = "\27[17~",
+}
 
 local function script(code)
   if type(code) == "string" then
@@ -104,15 +113,11 @@ function Terminal:restart(opts)
     vim.list_extend(argv, { "--cmd", "lua " .. script(o.init) })
   end
   vim.list_extend(argv, o.args or {})
-  local env = vim.tbl_extend(
-    "force",
-    {
-      TERM = "xterm-256color",
-      NVIM_NOTTYFAST = "1",
-      BASE_TEST_PATHS = vim.env.BASE_TEST_PATHS or vim.json.encode({ vim.fn.getcwd() }),
-    },
-    o.env or {}
-  )
+  local env = vim.tbl_extend("force", {
+    TERM = "xterm-256color",
+    NVIM_NOTTYFAST = "1",
+    BASE_TEST_PATHS = vim.env.BASE_TEST_PATHS or vim.json.encode({ vim.fn.getcwd() }),
+  }, o.env or {})
   local id = vim.fn.jobstart(argv, {
     cwd = o.cwd or vim.fn.getcwd(),
     pty = true,
