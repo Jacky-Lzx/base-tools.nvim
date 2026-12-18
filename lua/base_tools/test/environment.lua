@@ -6,6 +6,7 @@ function M.create(dir, paths)
     "NVIM",
     "NVIM_LISTEN_ADDRESS",
     "NVIM_APPNAME",
+    "BASE_TOOLS_PATH",
     "VIMINIT",
     "EXINIT",
     "LUA_INIT",

@@ -84,8 +84,7 @@ test.it("stops detached grandchildren on timeout", function(t)
   end, { timeout = 2000 })
 end)
 
-test.it("installs explicitly from a local Git mirror and never overwrites an existing fixture", function(t)
-  local config = project(t)
+local function mirror(t)
   t:stub(_G, "print")
   local repo = t:tempdir()
   local function git(...)
@@ -107,12 +106,18 @@ test.it("installs explicitly from a local Git mirror and never overwrites an exi
     "-qm",
     "fixture"
   )
-  local spec = { path = config.root .. "/fixture", repository = "local/fixture", revision = git("rev-parse", "HEAD") }
-  config.fixtures = { fixture = spec }
   t:set_env("GIT_ALLOW_PROTOCOL", "file")
   t:set_env("GIT_CONFIG_COUNT", "1")
   t:set_env("GIT_CONFIG_KEY_0", "url.file://" .. repo .. ".insteadOf")
   t:set_env("GIT_CONFIG_VALUE_0", "https://github.com/local/fixture.git")
+  return repo, git
+end
+
+test.it("installs explicitly from a local Git mirror and never overwrites an existing fixture", function(t)
+  local config = project(t)
+  local _, git = mirror(t)
+  local spec = { path = config.root .. "/fixture", repository = "local/fixture", revision = git("rev-parse", "HEAD") }
+  config.fixtures = { fixture = spec }
   test.raises("mismatched", function()
     fixtures.resolve(config, true)
   end)
@@ -126,6 +131,68 @@ test.it("installs explicitly from a local Git mirror and never overwrites an exi
   spec.path = config.root .. "/tests"
   test.raises("mismatched", function()
     fixtures.resolve(config, true, true)
+  end)
+end)
+
+test.it("fetches a moving default branch in isolation and reproduces an explicit SHA", function(t)
+  local config = project(t)
+  config.paths = nil
+  assert(vim.uv.fs_symlink(base .. "/lua", config.root .. "/lua", { dir = true }))
+  local repo, git = mirror(t)
+  git("branch", "-m", "release-test")
+  local function publish(value)
+    vim.fn.mkdir(repo .. "/lua", "p")
+    vim.fn.writefile({ "return " .. vim.inspect(value) }, repo .. "/lua/example.lua")
+    git("add", "lua")
+    git(
+      "-c",
+      "user.name=Test",
+      "-c",
+      "user.email=test@example.org",
+      "-c",
+      "commit.gpgsign=false",
+      "commit",
+      "-qm",
+      value
+    )
+    return git("rev-parse", "HEAD")
+  end
+  local first = publish("first")
+  config.fixtures = { example = "local/fixture" }
+  config.dependencies = { "example" }
+  t:set_env("BASE_TOOLS_PATH", "ignored")
+  local function run(name, value, keep)
+    add(config, "version", [[test.it("loads the resolved checkout",function()
+      assert(not vim.env.BASE_TOOLS_PATH)
+      assert(require("example")=="]] .. value .. [[")
+    end)]])
+    local args = { "all", "--remote", "--output", config.root .. "/" .. name }
+    if keep then
+      table.insert(args, "--keep")
+    end
+    local report = runner.run(config, args)
+    test.eq("remote", report.mode)
+    return report.fixtures.example
+  end
+  local initial = run("initial", "first")
+  test.eq(first, initial.revision)
+  test.is_nil(vim.uv.fs_stat(initial.path))
+  local second = publish("second")
+  local override = t:tempdir()
+  vim.fn.writefile({ "untouched" }, override .. "/local")
+  config.fixtures.example = { repository = "local/fixture", path = override }
+  local latest = run("latest", "second", true)
+  test.eq(second, latest.revision)
+  test.truthy(vim.uv.fs_stat(latest.path))
+  config.fixtures.example.revision = first
+  test.eq(first, run("pinned", "first").revision)
+  test.raises("Test run failed", function()
+    run("failed", "wrong")
+  end)
+  test.truthy(vim.uv.fs_stat(config.root .. "/failed/fixtures/example/.git"))
+  test.eq({ "local" }, vim.fn.readdir(override))
+  test.raises("cannot be combined", function()
+    runner.run(config, { "--remote", "--locked" })
   end)
 end)
 test.run()

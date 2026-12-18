@@ -36,7 +36,7 @@ local function options(args)
   local i = 1
   while i <= #args do
     local key = args[i]
-    if key == "--list" or key == "--check" or key == "--keep" or key == "--locked" then
+    if key == "--list" or key == "--check" or key == "--keep" or key == "--locked" or key == "--remote" then
       opts[key:sub(3)] = true
     elseif key == "--filter" or key == "--output" then
       i = i + 1
@@ -103,6 +103,10 @@ end
 
 function M.run(config, args)
   local opts = options(args or arg)
+  assert(
+    not opts.remote or (not opts.locked and opts.target ~= "fixtures"),
+    "--remote cannot be combined with --locked or fixtures"
+  )
   config.root = assert(vim.uv.fs_realpath(config.root))
   if opts.target == "fixtures" then
     return fixtures.resolve(config, true, true)
@@ -117,11 +121,24 @@ function M.run(config, args)
     end
     return
   end
-  local records = fixtures.resolve(config, opts.locked, false)
   local out = output_directory(opts.output)
+  local remote
+  if opts.remote then
+    assert(not config.paths or #config.paths == 0, "Use dependencies instead of local paths with --remote")
+    remote = config.remote_dir or (out .. "/fixtures")
+    if not config.remote_dir then
+      assert(vim.uv.fs_mkdir(remote, 448))
+    end
+  end
+  local ok, records = pcall(fixtures.resolve, config, opts.locked, false, remote)
+  if not ok then
+    vim.fn.writefile({ tostring(records) }, out .. "/fixtures.log")
+    error(tostring(records) .. "\nArtifacts: " .. out, 0)
+  end
   local summary =
     { directory = out, files = {}, passed = 0, failed = 0, tests = { passed = 0, failed = 0, skipped = 0 } }
   summary.fixtures = records
+  summary.mode = opts.remote and "remote" or "local"
   local matches = 0
   for i, case in ipairs(list) do
     local dir = out .. "/" .. case.name
@@ -167,6 +184,9 @@ function M.run(config, args)
   if matches == 0 then
     summary.failed = summary.failed + 1
     print("No test matched: " .. opts.filter)
+  end
+  if remote and not config.remote_dir and not opts.keep and summary.failed == 0 then
+    vim.fn.delete(remote, "rf")
   end
   return reporter.finish(summary, opts.keep or opts.output)
 end

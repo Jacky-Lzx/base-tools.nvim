@@ -1001,10 +1001,20 @@ Use a file selector to avoid evaluating unrelated scripts.
 Consumers call `require("base_tools.test.runner").run(config)` with a
 repository `root`, optional runtime `paths`, `default` suites, `timeouts`
 keyed by suite/file in milliseconds, and `fixtures` keyed by sibling name.
-Each fixture specifies a GitHub `repository`, a 40-character `revision` and
-an optional absolute `path`. Map suite/file names to lists of fixture names
-in `requires`. Only the explicit `fixtures` command downloads dependencies.
-Use `--locked` to reject missing, dirty or mismatched checkouts.
+Use `"owner/repo"` for a moving GitHub default branch or
+`{ repository = "owner/repo", revision = "<40-character SHA>" }` to reproduce
+a commit. A table may also specify a local `path`. Add fixture names to
+`dependencies` for all files, or to `requires["suite/file"]` for one script.
+Use `optional["suite/file"]` to allow a missing local sibling.
+
+Local runs use working copies, including edits, without fetching. The explicit
+`fixtures` command installs absent siblings. `--locked` requires full pins and
+clean matching checkouts. `--remote` fetches HEAD or the requested commit into
+fresh directories, ignores local overrides and reports the full SHAs. Use
+`dependencies` instead of local `paths` in remote mode. A consumer that first
+bootstraps this runner can supply its own fresh `remote_dir` containing the
+runner checkout and must manage its lifetime. Otherwise the runner removes
+remote checkouts on success unless `--keep` is set. Failures retain artifacts.
 
 ### Writing plugin tests
 
