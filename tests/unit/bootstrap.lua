@@ -1,0 +1,16 @@
+local test = require("base_tools.test")
+local bootstrap = require("base_tools.test.bootstrap")
+
+test.it("validates remote arguments before downloading dependencies", function()
+  local opts = bootstrap.options({ "--remote", "--filter", "fixtures", "unit" })
+  test.eq("unit", opts.target)
+  test.eq("fixtures", opts.filter)
+  test.raises("cannot be combined", function()
+    bootstrap.options({ "fixtures", "--remote" })
+  end)
+  test.raises("Missing value", function()
+    bootstrap.options({ "--output", "--remote" })
+  end)
+end)
+
+test.run()

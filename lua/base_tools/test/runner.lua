@@ -31,25 +31,7 @@ function M.execute(root, case, dir, paths)
 end
 
 local reporter = require("base_tools.test.reporter")
-local function options(args)
-  local opts = {}
-  local i = 1
-  while i <= #args do
-    local key = args[i]
-    if key == "--list" or key == "--check" or key == "--keep" or key == "--locked" or key == "--remote" then
-      opts[key:sub(3)] = true
-    elseif key == "--filter" or key == "--output" then
-      i = i + 1
-      assert(args[i] and args[i] ~= "" and not args[i]:match("^%-%-"), "Missing value for " .. key)
-      opts[key:sub(3)] = args[i]
-    else
-      assert(not key:match("^%-") and not opts.target, "Unexpected argument: " .. key)
-      opts.target = key
-    end
-    i = i + 1
-  end
-  return opts
-end
+local bootstrap = require("base_tools.test.bootstrap")
 
 function M.discover(config, target)
   local selected = {}
@@ -102,11 +84,10 @@ local function output_directory(path)
 end
 
 function M.run(config, args)
-  local opts = options(args or arg)
-  assert(
-    not opts.remote or (not opts.locked and opts.target ~= "fixtures"),
-    "--remote cannot be combined with --locked or fixtures"
-  )
+  return M.run_parsed(config, bootstrap.options(args or arg))
+end
+
+function M.run_parsed(config, opts)
   config.root = assert(vim.uv.fs_realpath(config.root))
   if opts.target == "fixtures" then
     return fixtures.resolve(config, true, true)
