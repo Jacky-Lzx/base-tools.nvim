@@ -63,6 +63,7 @@ local function failure_probe(source)
       "-l",
       "-",
     }, {
+      env = { NO_COLOR = "1" },
       stdin = [[vim.opt.rtp:prepend(vim.fn.getcwd())
 local test = require("base_tools.test")
 ]] .. source,
