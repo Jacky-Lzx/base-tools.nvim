@@ -1002,8 +1002,32 @@ artifacts automatically. `--keep` retains successful runs. `--filter` matches
 literal substrings of file names or full test names. Unmatched filters fail.
 Use a file selector to avoid evaluating unrelated scripts.
 
-Consumers call `require("base_tools.test.runner").run(config)` with a
-repository `root`, optional runtime `paths`, `default` suites, `timeouts`
+### Running tests in another plugin
+
+From the plugin root, create `tests/` and run the following command to
+install or refresh the standalone [bootstrap](lua/base_tools/test/bootstrap.lua).
+
+```sh
+nvim -l ../base-tools.nvim/scripts/update-bootstrap.lua .
+```
+
+Commit the generated `tests/bootstrap.lua` alongside `tests/run.lua`.
+The updater leaves identical copies alone and refuses to replace custom files.
+A minimal `tests/run.lua` works even when invoked from outside the plugin root.
+
+```lua
+local test = dofile(vim.fs.dirname(arg[0]) .. "/bootstrap.lua")
+test.run()
+```
+
+The bootstrap derives the root from the script path and includes base-tools.nvim
+for every test. Local runs use the sibling checkout or `BASE_TOOLS_PATH`.
+With `--remote`, the bootstrap obtains the runner before any imports, so a
+fresh CI checkout can run `nvim -l tests/run.lua all --remote` directly.
+To pin the runner, set `fixtures["base-tools.nvim"]` with repository
+`Jacky-Lzx/base-tools.nvim` and a full revision.
+
+Pass a table to `test.run` to configure `default` suites, `timeouts`
 keyed by suite/file in milliseconds, and `fixtures` keyed by sibling name.
 Use `"owner/repo"` for a moving GitHub default branch or
 `{ repository = "owner/repo", revision = "<40-character SHA>" }` to reproduce
@@ -1015,10 +1039,12 @@ Local runs use working copies, including edits, without fetching. The explicit
 `fixtures` command installs absent siblings. `--locked` requires full pins and
 clean matching checkouts. `--remote` fetches HEAD or the requested commit into
 fresh directories, ignores local overrides and reports the full SHAs. Use
-`dependencies` instead of local `paths` in remote mode. A consumer that first
-bootstraps this runner can supply its own fresh `remote_dir` containing the
-runner checkout and must manage its lifetime. Otherwise the runner removes
-remote checkouts on success unless `--keep` is set. Failures retain artifacts.
+`dependencies` instead of local `paths` in remote mode. The bootstrap removes remote
+checkouts on success unless `--keep` is set. Failures retain artifacts.
+
+For an existing custom entry point, `require("base_tools.test.runner").run(config)`
+still accepts an explicit `root` and local runtime `paths`. A caller that
+supplies its own fresh `remote_dir` is responsible for cleaning it up.
 
 ### Writing plugin tests
 
