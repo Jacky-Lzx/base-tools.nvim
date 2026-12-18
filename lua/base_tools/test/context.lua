@@ -2,7 +2,7 @@ local api = vim.api
 
 ---@class BaseTestContext
 ---@field private cleanups fun()[]
-local Context = {}
+local Context = require("base_tools.test.mock")
 Context.__index = Context
 
 function Context.new()

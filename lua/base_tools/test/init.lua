@@ -1,5 +1,5 @@
 local Context = require("base_tools.test.context")
-local M = vim.tbl_extend("error", {}, require("base_tools.test.assert"))
+local M = vim.tbl_extend("error", require("base_tools.test.async"), require("base_tools.test.assert"))
 local function group(name)
   return { name = name, children = {}, before_each = {}, after_each = {}, before_all = {}, after_all = {} }
 end

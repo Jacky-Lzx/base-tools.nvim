@@ -106,3 +106,51 @@ end)
 test.run()
 ]])
 assert(output:find("body failed") and output:find("cleanup failed") and output:find("last cleanup"), output)
+
+local function original(...)
+  return ...
+end
+local target = { fn = original }
+test.it("spies preserve nil arguments and multiple results", function(t)
+  local spy = t:spy(target, "fn")
+  local a, b, c = target.fn(1, nil, 3, nil)
+  assert(a == 1 and b == nil and c == 3 and spy.calls[1].n == 4)
+  assert(spy:count() == 1)
+  spy:restore()
+  assert(target.fn == original)
+  t:stub(target, "fn", function()
+    return false
+  end)
+  assert(target.fn() == false)
+  t:mock_module("base_tools_test_fake", target)
+  assert(require("base_tools_test_fake") == target)
+end)
+test.it("restores replacements", function()
+  assert(target.fn == original and package.loaded.base_tools_test_fake == nil)
+end)
+test.it("waits and reports the last assertion", function()
+  local ready = false
+  vim.schedule(function()
+    ready = true
+  end)
+  test.wait(function()
+    return ready
+  end)
+  vim.schedule(function()
+    ready = false
+  end)
+  test.eventually(function()
+    test.eq(false, ready)
+  end)
+  test.raises("Actual:", function()
+    test.eventually(function()
+      test.eq(1, 2)
+    end, { timeout = 10, interval = 1 })
+  end)
+  test.raises("deadline", function()
+    test.wait(function()
+      return false
+    end, { timeout = 10, message = "deadline" })
+  end)
+end)
+test.run()
