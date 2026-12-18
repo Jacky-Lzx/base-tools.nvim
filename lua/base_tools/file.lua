@@ -147,6 +147,60 @@ function M.write_exclusive(path, data, opts)
   return nil, err, code
 end
 
+local function temporary_tag()
+  return ".tmp-" .. uv.os_getpid() .. "-" .. ("%d"):format(uv.hrtime())
+end
+
+---Generate a candidate path without reserving it. Create with write_exclusive.
+---@param directory string
+---@param suffix string
+---@return string
+function M.temporary_path(directory, suffix)
+  assert(type(suffix) == "string" and suffix:match("^%.[%w_.-]+$"), "expected a dotted suffix")
+  return vim.fs.joinpath(directory, temporary_tag() .. suffix)
+end
+
+---@param name string
+---@param opts base_tools.CleanTemporaryOptions
+---@return integer?
+local function temporary_owner(name, opts)
+  local target, pid = name:match("^(.+)%.tmp%-(%d+)%-%d+$")
+  if target and opts.atomic_target and opts.atomic_target(target) then
+    return tonumber(pid)
+  end
+  local suffix = opts.suffix
+  if suffix and name:sub(-#suffix) == suffix then
+    local stem = name:sub(1, -#suffix - 1)
+    -- Older callers used tostring(hrtime()), which can use scientific notation.
+    pid = stem:match("^%.tmp%-(%d+)%-%d+$") or stem:match("^%.tmp%-(%d+)%-%d+%.?%d*e%+%d+$")
+    return tonumber(pid or "")
+  end
+end
+
+---@class base_tools.CleanTemporaryOptions
+---@field suffix? string Exact suffix of temporary_path files to consider
+---@field atomic_target? fun(name: string): boolean Accept an atomic write destination basename
+
+---Remove only selected regular files whose owner is confirmed absent.
+---@param directory string
+---@param opts base_tools.CleanTemporaryOptions
+---@return integer removed
+function M.clean_temporaries(directory, opts)
+  local process = require("base_tools.process")
+  local removed = 0
+  for name, kind in vim.fs.dir(directory) do
+    if kind == "file" then
+      local pid = temporary_owner(name, opts)
+      if pid and pid > 0 and pid <= 2147483647 and process.is_alive(pid) == false then
+        if uv.fs_unlink(vim.fs.joinpath(directory, name)) then
+          removed = removed + 1
+        end
+      end
+    end
+  end
+  return removed
+end
+
 --- Write and synchronize a file by renaming a sibling temporary into place.
 --- Existing destinations are replaced, so readers see the old or the new file
 --- rather than a partial write. On failure the temporary is removed and the
@@ -160,7 +214,7 @@ end
 ---@return string? code libuv error code when available
 function M.write_atomic(path, data, opts)
   assert(type(path) == "string" and path ~= "" and not path:find("\0", 1, true), "expected a non-empty path")
-  local temporary = path .. ".tmp-" .. uv.os_getpid() .. "-" .. ("%d"):format(uv.hrtime())
+  local temporary = path .. temporary_tag()
   local written, err, code = M.write_exclusive(temporary, data, opts)
   if not written then
     return nil, err, code

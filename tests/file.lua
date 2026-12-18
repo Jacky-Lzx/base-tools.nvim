@@ -262,3 +262,34 @@ test.run("base-tools.file handles JSON values and preserves files on encoding fa
   assert(decode_err)
   vim.fn.delete(path)
 end)
+
+test.run("base-tools.file limits stale cleanup to selected temporary files", function()
+  local root = vim.fn.tempname()
+  vim.fn.mkdir(root, "p")
+  local live = file.temporary_path(root, ".vim")
+  assert(file.write_exclusive(live, ""))
+  local job = vim.fn.jobstart({ "sh", "-c", "exit 0" })
+  local pid = vim.fn.jobpid(job)
+  vim.fn.jobwait({ job })
+  local tag = ".tmp-" .. pid .. "-1"
+  local stale = { tag .. ".vim", tag .. ".23e+14.vim", "state.json" .. tag }
+  local keep = { tag .. ".txt", "other.json" .. tag, ".tmp-0-1.vim", tag .. "junk.vim" }
+  for _, name in ipairs(vim.list_extend(vim.deepcopy(stale), keep)) do
+    assert(file.write_exclusive(root .. "/" .. name, ""))
+  end
+  test.eq(0, file.clean_temporaries(root, {}))
+  test.eq(
+    #stale,
+    file.clean_temporaries(root, {
+      suffix = ".vim",
+      atomic_target = function(name)
+        return name == "state.json"
+      end,
+    })
+  )
+  for _, name in ipairs(keep) do
+    assert(vim.uv.fs_stat(root .. "/" .. name))
+  end
+  assert(vim.uv.fs_stat(live))
+  vim.fn.delete(root, "rf")
+end)

@@ -794,6 +794,14 @@ or `nil, error`. JSON false and null decode to `false` and `vim.NIL`.
 `write_atomic` with the same options and results. Encoding errors return
 `nil, error` and leave the destination untouched.
 
+`base_tools.file.temporary_path(directory, ".vim")` generates a candidate
+path. Reserve it with `write_exclusive`. In a private directory, call
+`base_tools.file.clean_temporaries(directory, opts)` to remove regular files
+whose writer PID is known to be gone. It returns the number removed.
+Set `opts.suffix` to select an exact temporary suffix and/or supply
+`opts.atomic_target(name)` to select atomic writes by destination basename.
+Omitted selectors match nothing.
+
 `base_tools.file.write_atomic(path, bytes, { mode = 384 })` writes a sibling
 temporary file and renames it over `path`, replacing an existing file with the
 complete new contents. It returns `true` on success or `nil, error, code` on an
