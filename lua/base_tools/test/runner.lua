@@ -1,3 +1,4 @@
+local fixtures = require("base_tools.test.fixtures")
 local environment = require("base_tools.test.environment")
 local process = require("base_tools.test.process")
 local M = {}
@@ -35,7 +36,7 @@ local function options(args)
   local i = 1
   while i <= #args do
     local key = args[i]
-    if key == "--list" or key == "--check" or key == "--keep" then
+    if key == "--list" or key == "--check" or key == "--keep" or key == "--locked" then
       opts[key:sub(3)] = true
     elseif key == "--filter" or key == "--output" then
       i = i + 1
@@ -66,8 +67,11 @@ function M.discover(config, target)
           for _, key in ipairs(filters) do
             if key == suite or key == name or (key == "all" and suite ~= "bench") then
               matched[key] = true
-              selected[name] = { name = name, file = dir .. "/" .. file, timeout = (config.timeouts or {})[name]
-                or config.timeout }
+              selected[name] = {
+                name = name,
+                file = dir .. "/" .. file,
+                timeout = (config.timeouts or {})[name] or config.timeout,
+              }
             end
           end
         end
@@ -100,6 +104,9 @@ end
 function M.run(config, args)
   local opts = options(args or arg)
   config.root = assert(vim.uv.fs_realpath(config.root))
+  if opts.target == "fixtures" then
+    return fixtures.resolve(config, true, true)
+  end
   local list = M.discover(config, opts.check and "all" or opts.target)
   if opts.list or opts.check then
     for _, case in ipairs(list) do
@@ -110,9 +117,11 @@ function M.run(config, args)
     end
     return
   end
+  local records = fixtures.resolve(config, opts.locked, false)
   local out = output_directory(opts.output)
   local summary =
     { directory = out, files = {}, passed = 0, failed = 0, tests = { passed = 0, failed = 0, skipped = 0 } }
+  summary.fixtures = records
   local matches = 0
   for i, case in ipairs(list) do
     local dir = out .. "/" .. case.name
@@ -121,7 +130,9 @@ function M.run(config, args)
       case.filter = opts.filter
     end
     print(("[%d/%d] %s"):format(i, #list, case.name))
-    local ok, passed, output = pcall(M.execute, config.root, case, dir, config.paths or { config.root })
+    local ok, passed, output = pcall(function()
+      return M.execute(config.root, case, dir, fixtures.paths(config, records, case.name))
+    end)
     if not ok then
       output = tostring(passed)
       passed = false

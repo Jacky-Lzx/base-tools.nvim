@@ -1,3 +1,4 @@
+local reporter = require("base_tools.test.reporter")
 local Context = require("base_tools.test.context")
 ---@alias BaseTestHook fun(t: BaseTestContext)
 ---@class BaseTest: BaseTestAssertions, BaseTestAsync
@@ -69,7 +70,7 @@ local function execute(root)
   local counts = { passed = 0, failed = 0, skipped = 0 }
   local function report(status, name, detail)
     counts[status] = counts[status] + 1
-    require("base_tools.test.reporter").record(status, name, detail)
+    reporter.record(status, name, detail)
     local stream = status == "failed" and io.stderr or io.stdout
     local label = ({ passed = "PASS", failed = "FAIL", skipped = "SKIP" })[status]
     local fd = status == "failed" and 2 or 1

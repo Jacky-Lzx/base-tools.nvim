@@ -36,8 +36,11 @@ function M.run(argv, opts, timeout)
     vim.wait(2000, function()
       return result ~= nil
     end, 10)
-    return { code = 124, stdout = result and result.stdout or "", stderr = "Timeout or interruption: "
-      .. table.concat(argv, " ") }
+    return {
+      code = 124,
+      stdout = result and result.stdout or "",
+      stderr = "Timeout or interruption: " .. table.concat(argv, " "),
+    }
   end
   return result
 end
