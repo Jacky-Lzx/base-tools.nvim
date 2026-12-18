@@ -68,3 +68,21 @@ test.run("base-tools.process closes running and queued work", function()
   end, 1))
   test.eq(false, called)
 end)
+
+test.run("base-tools.process distinguishes dead PIDs from inconclusive probes", function()
+  test.eq(true, process.is_alive(vim.uv.os_getpid()))
+  test.eq(false, pcall(process.is_alive, 0))
+  local kill = vim.uv.kill
+  vim.uv.kill = function()
+    return nil, "denied", "EPERM"
+  end
+  local alive, err = process.is_alive(1)
+  vim.uv.kill = function()
+    return nil, "gone", "ESRCH"
+  end
+  local dead = process.is_alive(1)
+  vim.uv.kill = kill
+  test.eq(nil, alive)
+  test.eq("denied", err)
+  test.eq(false, dead)
+end)

@@ -244,6 +244,12 @@ The callback runs on Neovim's main loop, including when the delay is zero.
 `close()` cancels the callback and releases the timer.
 Create a new timer to schedule work after closing it.
 
+## Process checks
+
+`base_tools.process.is_alive(pid)` probes a positive PID with signal zero.
+It returns `true` on success, `false` for ESRCH, and `nil, error` for
+inconclusive checks such as permission errors.
+
 ## Process groups
 
 ```lua

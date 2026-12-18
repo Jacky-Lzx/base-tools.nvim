@@ -2,6 +2,25 @@
 local Context = require("base_tools.context")
 local M = {}
 
+---Probe a positive process ID without sending a signal.
+---@param pid integer
+---@return boolean? alive Only false when the process is known to be absent.
+---@return string? error
+function M.is_alive(pid)
+  assert(type(pid) == "number" and pid > 0 and pid <= 2147483647 and pid % 1 == 0, "expected a positive process ID")
+  local ok, result, err, code = pcall(vim.uv.kill, pid, 0)
+  if not ok then
+    return nil, tostring(result)
+  end
+  if result == 0 then
+    return true
+  end
+  if code == "ESRCH" then
+    return false
+  end
+  return nil, err
+end
+
 ---@class base_tools.ProcessGroup
 ---@field cancelled boolean Whether the group has been closed.
 ---@field private context? base_tools.Context
