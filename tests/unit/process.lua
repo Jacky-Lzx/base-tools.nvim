@@ -10,17 +10,36 @@ test.it("base-tools.process delivers results and launch errors on the main loop"
     test.eq(nil, err)
     completed = result
   end)
-  group:run({ vim.fn.tempname() }, nil, function(result, err)
+  local failed = group:run({ vim.fn.tempname() }, nil, function(result, err)
     test.eq(false, vim.in_fast_event())
     test.eq(nil, result)
     launch_error = err
   end)
+  test.eq(nil, failed)
   test.eq(nil, launch_error)
   assert(vim.wait(1000, function()
     return completed ~= nil and launch_error ~= nil
   end, 1))
   test.eq({ code = 7, signal = 0, stdout = "result", stderr = "warning" }, completed)
   test.eq("string", type(launch_error))
+  group:close()
+end)
+
+test.it("base-tools.process keeps both callbacks when one child is killed", function()
+  local group = process.new()
+  local killed, sibling
+  local handle = group:run({ "sleep", "10" }, nil, function(result)
+    killed = result
+  end)
+  group:run({ "printf", "ok" }, nil, function(result)
+    sibling = result
+  end)
+  assert(handle):kill(9)
+  assert(vim.wait(2000, function()
+    return killed and sibling
+  end, 1))
+  test.eq(9, killed.signal)
+  test.eq("ok", sibling.stdout)
   group:close()
 end)
 
@@ -51,7 +70,7 @@ test.it("base-tools.process closes running and queued work", function()
     jobs[1].on_exit({ code = 0, signal = 0 })
     group:close()
     group:close()
-    group:run({ "after close" }, nil, callback)
+    test.eq(nil, group:run({ "after close" }, nil, callback))
     jobs[2].done = true
     jobs[2].on_exit({ code = 0, signal = 15 })
   end)

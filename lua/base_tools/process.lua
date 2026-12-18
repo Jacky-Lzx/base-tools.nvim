@@ -30,12 +30,14 @@ Group.__index = Group
 
 ---Run a subprocess and deliver its result on Neovim's main loop.
 ---A launch error is delivered as the second callback argument.
+---Killing the returned process still delivers its result while the group is open.
 ---@param argv string[]
 ---@param opts vim.SystemOpts?
 ---@param callback fun(result: vim.SystemCompleted?, launch_error?: string)
+---@return vim.SystemObj? process Nil on launch failure or if the group is closed.
 function Group:run(argv, opts, callback)
   if self.cancelled then
-    return
+    return nil
   end
 
   local process
@@ -54,9 +56,10 @@ function Group:run(argv, opts, callback)
   if ok then
     process = value
     self.processes[process] = true
-  else
-    complete(nil, Context.format(self.context, "process.run", tostring(value)))
+    return process
   end
+  complete(nil, Context.format(self.context, "process.run", tostring(value)))
+  return nil
 end
 
 ---Terminate running subprocesses and invalidate queued completion callbacks.

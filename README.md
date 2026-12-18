@@ -266,6 +266,8 @@ group:close()
 ```
 
 `run(argv, opts, callback)` takes `vim.system()` arguments and schedules its completion callback on Neovim's main loop.
+It returns the `vim.SystemObj` on success, or `nil` if launch fails or the group is already closed.
+Use `process:kill(15)` on the returned handle to stop one process. Its callback still runs if the group remains open.
 The callback receives the system result, including nonzero exit codes, or `nil, launch_error` if the process could not start.
 `close()` marks the group cancelled, sends SIGTERM to its running processes, and skips pending completion callbacks.
 It is safe to close a group more than once. Calls to `run()` on a closed group are ignored.
