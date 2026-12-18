@@ -154,7 +154,7 @@ function M.run()
   if counts.failed > 0 then
     error(summary, 0)
   end
-  print(vim.g.base_test_results and summary or reporter.totals(counts.passed, counts.failed, counts.skipped))
+  reporter.line(vim.g.base_test_results and summary or reporter.totals(counts.passed, counts.failed, counts.skipped))
   return counts
 end
 

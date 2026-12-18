@@ -1,4 +1,5 @@
 local test = require("base_tools.test")
+local reporter = require("base_tools.test.reporter")
 local runner = require("base_tools.test.runner")
 local fixtures = require("base_tools.test.fixtures")
 local process = require("base_tools.test.process")
@@ -17,6 +18,7 @@ end
 test.it("discovers files and filters nested cases before running hooks", function(t)
   local config = project(t)
   t:stub(_G, "print")
+  t:stub(reporter, "line")
   add(
     config,
     "one",
@@ -42,6 +44,7 @@ end)
 test.it("isolates editor state and continues after missing dependencies and failures", function(t)
   local config = project(t)
   t:stub(_G, "print")
+  t:stub(reporter, "line")
   config.requires = { ["unit/a"] = { "absent.nvim" } }
   add(config, "a", "error('must not execute')")
   add(
@@ -86,6 +89,7 @@ end)
 
 local function mirror(t)
   t:stub(_G, "print")
+  t:stub(reporter, "line")
   local repo = t:tempdir()
   local function git(...)
     local result = vim.system({ "git", "-C", repo, ... }, { text = true }):wait()
@@ -203,7 +207,7 @@ test.it("colors runner output without changing saved results", function(t)
   t:set_env("TERM", "xterm")
   t:set_env("NO_COLOR", nil)
   local console = {}
-  t:stub(_G, "print", function(line)
+  t:stub(reporter, "line", function(line)
     table.insert(console, line)
   end)
   add(
@@ -230,7 +234,6 @@ test.it("colors runner output without changing saved results", function(t)
 end)
 
 test.it("respects terminal capabilities and NO_COLOR", function(t)
-  local reporter = require("base_tools.test.reporter")
   local text = "PASS case\n1 passed, 0 failed, 0 skipped"
   local indented = "  PASS case\n  1 passed, 0 failed, 0 skipped"
   t:set_env("GITHUB_ACTIONS", nil)
@@ -249,6 +252,30 @@ test.it("respects terminal capabilities and NO_COLOR", function(t)
   t:set_env("TERM", "xterm")
   t:set_env("NO_COLOR", "1")
   test.eq(indented, reporter.output(text))
+end)
+
+test.it("emits real ANSI bytes in GitHub Actions and plain text in local pipes", function(t)
+  local config = project(t)
+  add(config, "example", [[test.it("example",function() end)]])
+  local script = t:tempfile({
+    "vim.opt.rtp:prepend(vim.fn.getcwd())",
+    "require('base_tools.test.runner').run({root=arg[1], paths={vim.fn.getcwd()}}, {})",
+  })
+  local function run(actions, no_color)
+    local result = vim
+      .system({ vim.v.progpath, "-l", script, config.root }, {
+        env = { GITHUB_ACTIONS = actions, NO_COLOR = no_color, TERM = "xterm" },
+      })
+      :wait(10000)
+    assert(result.code == 0, result.stderr)
+    return result.stdout
+  end
+  local colored = run("true", "")
+  test.contains(colored, "  \27[1;32mPASS\27[0m example")
+  test.eq(nil, colored:find("^[[", 1, true))
+  local plain = colored:gsub("\27%[[%d;]+m", "")
+  test.eq(plain, run("false", ""))
+  test.eq(plain, run("true", "1"))
 end)
 
 test.run()

@@ -2,11 +2,21 @@ local M = {}
 
 local colors = { PASS = "1;32", FAIL = "1;31", SKIP = "1;33", heading = "1;36", muted = "2", bold = "1" }
 
-function M.style(kind, text, fd)
+-- Neovim 0.12 print() translates ESC to literal ^[ in headless output.
+function M.line(text)
+  io.stdout:write(text, "\n")
+  io.stdout:flush()
+end
+
+local function supports_color(fd)
   if (vim.env.NO_COLOR or "") ~= "" or vim.env.TERM == "dumb" then
-    return text
+    return false
   end
-  if vim.env.GITHUB_ACTIONS ~= "true" and vim.uv.guess_handle(fd or 1) ~= "tty" then
+  return vim.env.GITHUB_ACTIONS == "true" or vim.uv.guess_handle(fd) == "tty"
+end
+
+function M.style(kind, text, fd)
+  if not supports_color(fd or 1) then
     return text
   end
   return ("\27[%sm%s\27[0m"):format(colors[kind], text)
@@ -60,7 +70,7 @@ end
 function M.finish(summary, retain)
   local path = summary.directory
   assert(vim.fn.writefile({ vim.json.encode(summary) }, path .. "/summary.json") == 0)
-  print(
+  M.line(
     ("%s %s. %s %s."):format(
       M.style("bold", "Files:"),
       M.totals(summary.passed, summary.failed),
@@ -69,7 +79,7 @@ function M.finish(summary, retain)
     )
   )
   if retain or summary.failed > 0 then
-    print(M.style("heading", "Artifacts:") .. " " .. path)
+    M.line(M.style("heading", "Artifacts:") .. " " .. path)
   else
     vim.fn.delete(path, "rf")
   end

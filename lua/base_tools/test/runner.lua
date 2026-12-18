@@ -146,7 +146,7 @@ function M.run(config, args)
     if opts.filter and not case.name:find(opts.filter, 1, true) then
       case.filter = opts.filter
     end
-    print(reporter.style("heading", ("[%d/%d]"):format(i, #list)) .. " " .. reporter.style("bold", case.name))
+    reporter.line(reporter.style("heading", ("[%d/%d]"):format(i, #list)) .. " " .. reporter.style("bold", case.name))
     local ok, passed, output = pcall(function()
       return M.execute(config.root, case, dir, fixtures.paths(config, records, case.name))
     end)
@@ -174,7 +174,7 @@ function M.run(config, args)
     else
       matches = matches + 1
       summary[status] = summary[status] + 1
-      print(reporter.output(vim.trim(output)))
+      reporter.line(reporter.output(vim.trim(output)))
     end
     table.insert(
       summary.files,
@@ -183,7 +183,7 @@ function M.run(config, args)
   end
   if matches == 0 then
     summary.failed = summary.failed + 1
-    print(reporter.style("FAIL", "No test matched:") .. " " .. opts.filter)
+    reporter.line(reporter.style("FAIL", "No test matched:") .. " " .. opts.filter)
   end
   if remote and not config.remote_dir and not opts.keep and summary.failed == 0 then
     vim.fn.delete(remote, "rf")
