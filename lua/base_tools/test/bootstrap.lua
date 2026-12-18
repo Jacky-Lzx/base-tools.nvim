@@ -94,7 +94,14 @@ local entry = "lua/base_tools/test/runner.lua"
 function M.run(config, args)
   args = args or arg
   local opts = M.options(args)
-  local spec = M.normalize(name, config.fixtures[name])
+  config = vim.deepcopy(config or {})
+  config.root = config.root or vim.fs.dirname(vim.fs.dirname(vim.fn.fnamemodify(arg[0], ":p")))
+  config.fixtures = config.fixtures or {}
+  config.dependencies = config.dependencies or {}
+  if not vim.tbl_contains(config.dependencies, name) then
+    table.insert(config.dependencies, 1, name)
+  end
+  local spec = M.normalize(name, config.fixtures[name] or "Jacky-Lzx/base-tools.nvim")
   local dir
   if opts.remote then
     dir = assert(vim.uv.fs_mkdtemp(vim.uv.os_tmpdir() .. "/nvim-test-deps-XXXXXX"))
