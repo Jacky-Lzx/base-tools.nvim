@@ -1,6 +1,26 @@
 local uv = vim.uv
 local M = {}
 
+---Create missing directories without changing existing permissions.
+---@param path string
+---@param opts? { mode?: integer } Defaults to 0700, subject to umask.
+---@return true? created
+---@return string? error
+function M.ensure_directory(path, opts)
+  assert(type(path) == "string" and path ~= "" and not path:find("\0", 1, true), "expected a non-empty path")
+  local mode = opts and opts.mode or 448
+  assert(type(mode) == "number" and mode >= 0 and mode <= 4095 and mode % 1 == 0, "expected a file permission mode")
+  if vim.fn.isdirectory(path) == 1 then
+    return true
+  end
+  ---@diagnostic disable-next-line: param-type-mismatch
+  local ok, result = pcall(vim.fn.mkdir, path, "p", mode)
+  if (ok and result == 1) or vim.fn.isdirectory(path) == 1 then
+    return true
+  end
+  return nil, ok and ("cannot create directory: " .. path) or tostring(result)
+end
+
 --- Read a file synchronously without translating line endings or zero bytes.
 ---@param path string
 ---@return string? data

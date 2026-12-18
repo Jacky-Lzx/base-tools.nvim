@@ -784,6 +784,11 @@ option, including when nested overrides are released out of order.
 
 ## File I/O
 
+`base_tools.file.ensure_directory(path, opts)` creates missing parents,
+returning `true` for an existing or newly created directory and `nil, error`
+on failure. New directories use `opts.mode` (default 448, octal 0700),
+subject to umask. Existing permissions are preserved.
+
 `base_tools.file.read_all(path)` reads the complete file as raw bytes
 synchronously. It returns a string on success or `nil, error` on an I/O failure.
 Use it for files small enough to read on the editor thread.

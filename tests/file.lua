@@ -293,3 +293,17 @@ test.run("base-tools.file limits stale cleanup to selected temporary files", fun
   assert(vim.uv.fs_stat(live))
   vim.fn.delete(root, "rf")
 end)
+
+test.run("base-tools.file creates private directories and respects existing paths", function()
+  local root = vim.fn.tempname()
+  local path = root .. "/nested/state"
+  assert(file.ensure_directory(path))
+  test.eq("rwx------", vim.fn.getfperm(path))
+  assert(file.ensure_directory(path, { mode = 493 }))
+  test.eq("rwx------", vim.fn.getfperm(path))
+  assert(file.write_exclusive(path .. "/file", ""))
+  local created, err = file.ensure_directory(path .. "/file")
+  test.eq(nil, created)
+  assert(err)
+  vim.fn.delete(root, "rf")
+end)
