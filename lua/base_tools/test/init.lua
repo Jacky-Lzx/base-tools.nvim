@@ -1,3 +1,4 @@
+local Context = require("base_tools.test.context")
 local M = vim.tbl_extend("error", {}, require("base_tools.test.assert"))
 local function group(name)
   return { name = name, children = {}, before_each = {}, after_each = {}, before_all = {}, after_all = {} }
@@ -56,7 +57,7 @@ local function execute(root)
 
   local function visit(node, path, parents)
     local errors, skipped = {}, nil
-    local ctx = {}
+    local ctx = Context.new()
     local function call(fn, cleanup)
       if not cleanup and (#errors > 0 or skipped) then
         return
@@ -97,6 +98,7 @@ local function execute(root)
         call(fn, true)
       end
     end
+    ctx:cleanup(call)
     if #errors > 0 then
       report("failed", path == "" and "suite" or path, table.concat(errors, "\n"))
     elseif skipped then

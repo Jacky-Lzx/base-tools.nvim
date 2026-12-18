@@ -47,25 +47,22 @@ assert(test.run().passed == 1 and log[#log] == "reset")
 -- Exercise the process exit contract independently of the assertions under test.
 local function failure_probe(source)
   local result = vim
-    .system(
-      {
-        vim.v.progpath,
-        "--headless",
-        "-u",
-        "NONE",
-        "-i",
-        "NONE",
-        "-n",
-        "-l",
-        "-",
-      },
-      {
-        stdin = [[vim.opt.rtp:prepend(vim.fn.getcwd())
+    .system({
+      vim.v.progpath,
+      "--headless",
+      "-u",
+      "NONE",
+      "-i",
+      "NONE",
+      "-n",
+      "-l",
+      "-",
+    }, {
+      stdin = [[vim.opt.rtp:prepend(vim.fn.getcwd())
 local test = require("base_tools.test")
 ]] .. source,
-        text = true,
-      }
-    )
+      text = true,
+    })
     :wait(5000)
   assert(result.code == 1, vim.inspect(result))
   return result.stdout .. result.stderr
@@ -76,3 +73,36 @@ test.it("later", function() end)
 test.run()
 ]])
 assert(output:find("FAIL broken") and output:find("PASS later") and output:find("1 passed, 1 failed"), output)
+
+local dir, buf, win, edited
+local cwd, origin, old = vim.fn.getcwd(), vim.api.nvim_get_current_win(), vim.go.ignorecase
+local env = vim.env.BASE_TEST_CONTEXT
+test.it("owns resources", function(t)
+  dir = t:tempdir()
+  t:chdir(dir)
+  t:set_env("BASE_TEST_CONTEXT", "changed")
+  t:set_option("ignorecase", not old)
+  buf = t:buf({ "scratch" }, { filetype = "lua" })
+  win = t:win()
+  local file = t:write_file(dir .. "/a b 中文", { "hello" })
+  edited = t:edit(file)
+  assert(vim.api.nvim_get_current_line() == "hello")
+  assert(vim.fn.filereadable(t:tempfile()) == 1)
+  assert(not pcall(t.write_file, t, file, {}))
+end)
+test.it("releases resources", function()
+  assert(not vim.uv.fs_stat(dir) and vim.fn.getcwd() == cwd)
+  assert(vim.env.BASE_TEST_CONTEXT == env and vim.go.ignorecase == old)
+  assert(not vim.api.nvim_buf_is_valid(buf) and not vim.api.nvim_buf_is_valid(edited))
+  assert(not vim.api.nvim_win_is_valid(win) and vim.api.nvim_get_current_win() == origin)
+end)
+test.run()
+output = failure_probe([[
+test.it("broken", function(t)
+  t:defer(function() print("last cleanup") end)
+  t:defer(function() error("cleanup failed") end)
+  error("body failed")
+end)
+test.run()
+]])
+assert(output:find("body failed") and output:find("cleanup failed") and output:find("last cleanup"), output)
