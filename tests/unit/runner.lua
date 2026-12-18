@@ -195,4 +195,60 @@ test.it("fetches a moving default branch in isolation and reproduces an explicit
     runner.run(config, { "--remote", "--locked" })
   end)
 end)
+
+test.it("colors runner output without changing saved results", function(t)
+  local config = project(t)
+  local out = config.root .. "/out"
+  t:set_env("GITHUB_ACTIONS", "true")
+  t:set_env("TERM", "xterm")
+  t:set_env("NO_COLOR", nil)
+  local console = {}
+  t:stub(_G, "print", function(line)
+    table.insert(console, line)
+  end)
+  add(
+    config,
+    "colors",
+    [[
+    test.it("ok",function() end)
+    test.it("later",function() test.skip("unavailable") end)
+    test.it("broken",function() error("failure detail") end)
+  ]]
+  )
+  test.raises("Test run failed", function()
+    runner.run(config, { "all", "--output", out })
+  end)
+  local text = table.concat(console, "\n")
+  for _, token in ipairs({ "36m[1/1]", "32mPASS", "33mSKIP", "31mFAIL", "31m1 failed" }) do
+    test.contains(text, "\27[1;" .. token .. "\27[0m")
+  end
+  for _, path in ipairs({ "summary.json", "unit/colors/output.log", "unit/colors/cases.jsonl" }) do
+    local data = table.concat(vim.fn.readfile(out .. "/" .. path), "\n")
+    test.eq(nil, data:find("\27", 1, true))
+    test.eq(nil, data:find("\\u001b", 1, true))
+  end
+end)
+
+test.it("respects terminal capabilities and NO_COLOR", function(t)
+  local reporter = require("base_tools.test.reporter")
+  local text = "PASS case\n1 passed, 0 failed, 0 skipped"
+  local indented = "  PASS case\n  1 passed, 0 failed, 0 skipped"
+  t:set_env("GITHUB_ACTIONS", nil)
+  t:set_env("NO_COLOR", nil)
+  t:set_env("TERM", "xterm")
+  t:stub(vim.uv, "guess_handle", function()
+    return "pipe"
+  end)
+  test.eq(indented, reporter.output(text))
+  t:stub(vim.uv, "guess_handle", function()
+    return "tty"
+  end)
+  test.contains(reporter.output(text), "  \27[1;32mPASS\27[0m")
+  t:set_env("TERM", "dumb")
+  test.eq(indented, reporter.output(text))
+  t:set_env("TERM", "xterm")
+  t:set_env("NO_COLOR", "1")
+  test.eq(indented, reporter.output(text))
+end)
+
 test.run()

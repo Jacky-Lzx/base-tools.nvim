@@ -993,6 +993,10 @@ nvim -l tests/run.lua unit --filter "restart and cancel"
 nvim -l tests/run.lua all --output /tmp/base-test-results
 ```
 
+Test progress and results use color on terminals and GitHub Actions.
+Set `NO_COLOR=1` to disable it. Local redirected output, saved logs and
+JSON results stay plain.
+
 Use a new output directory for logs and `summary.json`. Failures retain
 artifacts automatically. `--keep` retains successful runs. `--filter` matches
 literal substrings of file names or full test names. Unmatched filters fail.

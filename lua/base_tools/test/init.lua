@@ -74,9 +74,8 @@ local function execute(root)
     local stream = status == "failed" and io.stderr or io.stdout
     local label = ({ passed = "PASS", failed = "FAIL", skipped = "SKIP" })[status]
     local fd = status == "failed" and 2 or 1
-    if (vim.env.NO_COLOR or "") == "" and vim.env.TERM ~= "dumb" and vim.uv.guess_handle(fd) == "tty" then
-      local color = ({ passed = 32, failed = 31, skipped = 33 })[status]
-      label = ("\27[%dm%s\27[0m"):format(color, label)
+    if not vim.g.base_test_results then
+      label = reporter.style(label, label, fd)
     end
     stream:write(label, " ", name, detail and "\n" .. detail or "", "\n")
     stream:flush()
@@ -155,7 +154,7 @@ function M.run()
   if counts.failed > 0 then
     error(summary, 0)
   end
-  print(summary)
+  print(vim.g.base_test_results and summary or reporter.totals(counts.passed, counts.failed, counts.skipped))
   return counts
 end
 
