@@ -1,6 +1,7 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 
-test.run("base-tools.border_labels", function()
+test.it("base-tools.border_labels", function()
   local api = vim.api
   local float = require("base_tools.float")
   local label = require("base_tools.label")
@@ -111,3 +112,5 @@ test.run("base-tools.border_labels", function()
   eq("", text(preview_config().title))
   preview:close()
 end)
+
+test.run()

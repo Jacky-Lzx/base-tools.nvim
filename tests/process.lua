@@ -1,7 +1,8 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 local process = require("base_tools.process")
 
-test.run("base-tools.process delivers results and launch errors on the main loop", function()
+test.it("base-tools.process delivers results and launch errors on the main loop", function()
   local group = process.new()
   local completed, launch_error
   group:run({ "sh", "-c", "printf result; printf warning >&2; exit 7" }, nil, function(result, err)
@@ -23,7 +24,7 @@ test.run("base-tools.process delivers results and launch errors on the main loop
   group:close()
 end)
 
-test.run("base-tools.process closes running and queued work", function()
+test.it("base-tools.process closes running and queued work", function()
   local group = process.new()
   local jobs, signals = {}, {}
   local called, drained = false, false
@@ -69,7 +70,7 @@ test.run("base-tools.process closes running and queued work", function()
   test.eq(false, called)
 end)
 
-test.run("base-tools.process distinguishes dead PIDs from inconclusive probes", function()
+test.it("base-tools.process distinguishes dead PIDs from inconclusive probes", function()
   test.eq(true, process.is_alive(vim.uv.os_getpid()))
   test.eq(false, pcall(process.is_alive, 0))
   local kill = vim.uv.kill
@@ -86,3 +87,5 @@ test.run("base-tools.process distinguishes dead PIDs from inconclusive probes", 
   test.eq("denied", err)
   test.eq(false, dead)
 end)
+
+test.run()

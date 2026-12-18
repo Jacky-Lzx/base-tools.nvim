@@ -1,4 +1,5 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 local api = vim.api
 local select_window = require("base_tools.select")
 
@@ -6,7 +7,7 @@ local function press(key)
   assert(vim.fn.maparg(key, "n", false, true).callback)()
 end
 
-test.run("selection keeps its prompt and returns the chosen index after closing", function()
+test.it("selection keeps its prompt and returns the chosen index after closing", function()
   local origin = api.nvim_get_current_win()
   local result
   local handle = select_window.open({
@@ -37,7 +38,7 @@ test.run("selection keeps its prompt and returns the chosen index after closing"
   test.eq(2, result)
 end)
 
-test.run("selection cancels once on focus loss, native close and explicit cancellation", function()
+test.it("selection cancels once on focus loss, native close and explicit cancellation", function()
   local origin = api.nvim_get_current_win()
   for _, action in ipairs({ "focus", "window", "escape", "handle" }) do
     local calls = 0
@@ -65,7 +66,7 @@ test.run("selection cancels once on focus loss, native close and explicit cancel
   end
 end)
 
-test.run("selection provides direct choice keys and rejects duplicate keys", function()
+test.it("selection provides direct choice keys and rejects duplicate keys", function()
   local result
   local options = {
     prompt = "Choose",
@@ -81,7 +82,7 @@ test.run("selection provides direct choice keys and rejects duplicate keys", fun
   assert(not ok and tostring(err):find("Duplicate choice key: f", 1, true))
 end)
 
-test.run("selection and confirmation share theme groups and allow local style overrides", function()
+test.it("selection and confirmation share theme groups and allow local style overrides", function()
   local selection_group = "BaseToolsSelectSelected"
   api.nvim_set_hl(0, selection_group, { link = "Visual" })
   local function selected_group()
@@ -112,7 +113,7 @@ test.run("selection and confirmation share theme groups and allow local style ov
   custom.cancel()
 end)
 
-test.run("confirmation uses a safe default and reports a boolean after cleanup", function()
+test.it("confirmation uses a safe default and reports a boolean after cleanup", function()
   local origin = api.nvim_get_current_win()
   for _, case in ipairs({ { "<CR>", false }, { "y", true }, { "n", false }, { "<Esc>", false } }) do
     local result, calls = nil, 0
@@ -142,7 +143,7 @@ test.run("confirmation uses a safe default and reports a boolean after cleanup",
   test.eq(true, result)
 end)
 
-test.run("confirmation hides and restores the cursor and navigates with h and l", function()
+test.it("confirmation hides and restores the cursor and navigates with h and l", function()
   local original = vim.o.guicursor
   for _, cursor in ipairs({ "", "n:block,i:ver25" }) do
     vim.o.guicursor = cursor
@@ -188,7 +189,7 @@ test.run("confirmation hides and restores the cursor and navigates with h and l"
   vim.o.guicursor = original
 end)
 
-test.run("confirmation blocks global normal mappings by default and can opt out", function()
+test.it("confirmation blocks global normal mappings by default and can opt out", function()
   local global = 0
   vim.keymap.set("n", "<F5>", function()
     global = global + 1
@@ -222,7 +223,7 @@ test.run("confirmation blocks global normal mappings by default and can opt out"
   vim.keymap.del("n", "<F5>")
 end)
 
-test.run("confirmation underlines only enabled shortcut characters across redraws", function()
+test.it("confirmation underlines only enabled shortcut characters across redraws", function()
   local handle = select_window.confirm({
     prompt = "Continue?",
     yes_label = "删除",
@@ -246,7 +247,7 @@ test.run("confirmation underlines only enabled shortcut characters across redraw
   handle.cancel()
 end)
 
-test.run("confirmation accepts configurable and disabled choice shortcuts", function()
+test.it("confirmation accepts configurable and disabled choice shortcuts", function()
   local handled = 0
   vim.keymap.set("n", "y", function()
     handled = handled + 1
@@ -294,3 +295,5 @@ test.run("confirmation accepts configurable and disabled choice shortcuts", func
   local ok, err = pcall(select_window.confirm, { prompt = "Continue?", yes_key = "n", no_key = "n" }, function() end)
   assert(not ok and tostring(err):find("Duplicate choice key: n", 1, true))
 end)
+
+test.run()

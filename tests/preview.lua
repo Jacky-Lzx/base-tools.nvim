@@ -1,6 +1,7 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 
-test.run("base-tools.preview", function()
+test.it("base-tools.preview", function()
   local api = vim.api
   local float = require("base_tools.float")
   local preview = require("base_tools.preview")
@@ -69,7 +70,7 @@ test.run("base-tools.preview", function()
   api.nvim_buf_delete(borrowed, { force = true })
 end)
 
-test.run("base-tools.preview scroll labels", function()
+test.it("base-tools.preview scroll labels", function()
   local api = vim.api
   local eq = test.eq
   local lines = vim.split(string.rep("long line\n", 20), "\n", { trimempty = true })
@@ -137,7 +138,7 @@ test.run("base-tools.preview scroll labels", function()
   eq(false, view:set_border_labels({ top = false }))
 end)
 
-test.run("base-tools.preview content update", function()
+test.it("base-tools.preview content update", function()
   local api = vim.api
   local eq = test.eq
   local label = require("base_tools.label")
@@ -174,7 +175,7 @@ test.run("base-tools.preview content update", function()
   eq(false, view:set_content({ lines = lines }))
 end)
 
-test.run("base-tools.preview fits its height", function()
+test.it("base-tools.preview fits its height", function()
   local api = vim.api
   local eq = test.eq
   local view = require("base_tools.preview").open({
@@ -206,7 +207,7 @@ test.run("base-tools.preview fits its height", function()
   eq(nil, view:fit_height())
 end)
 
-test.run("base-tools.preview language highlighting", function()
+test.it("base-tools.preview language highlighting", function()
   local api = vim.api
   local treesitter = vim.treesitter
   local active = treesitter.highlighter.active
@@ -251,7 +252,7 @@ test.run("base-tools.preview language highlighting", function()
   api.nvim_buf_delete(buf, { force = true })
 end)
 
-test.run("base-tools.preview content scroll policies", function()
+test.it("base-tools.preview content scroll policies", function()
   local api = vim.api
   local eq = test.eq
   local lines = vim.split(string.rep("original\n", 20), "\n", { trimempty = true })
@@ -288,7 +289,7 @@ test.run("base-tools.preview content scroll policies", function()
   view:close()
 end)
 
-test.run("base-tools.preview scroll indicator without a bottom border", function()
+test.it("base-tools.preview scroll indicator without a bottom border", function()
   local api = vim.api
   local eq = test.eq
   local label = require("base_tools.label")
@@ -337,7 +338,7 @@ test.run("base-tools.preview scroll indicator without a bottom border", function
   eq(false, api.nvim_win_is_valid(indicator))
 end)
 
-test.run("base-tools.preview attaches to an existing float", function()
+test.it("base-tools.preview attaches to an existing float", function()
   local api = vim.api
   local eq = test.eq
   local preview = require("base_tools.preview")
@@ -400,3 +401,5 @@ test.run("base-tools.preview attaches to an existing float", function()
   eq(true, api.nvim_buf_is_valid(buf))
   api.nvim_buf_delete(buf, { force = true })
 end)
+
+test.run()

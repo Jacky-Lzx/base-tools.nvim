@@ -1,8 +1,9 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 local keymap = require("base_tools.keymap")
 local api = vim.api
 
-test.run("base-tools.keymap resolves action chains without changing their input", function()
+test.it("base-tools.keymap resolves action chains without changing their input", function()
   local function callback() end
   local input = { a = "open", b = callback, c = { callback, "open", desc = "Actions" }, d = false, e = {} }
   local bindings = keymap.resolve(input, { actions = { open = true } })
@@ -19,7 +20,7 @@ test.run("base-tools.keymap resolves action chains without changing their input"
   test.eq(false, pcall(keymap.resolve, { ["<M-z>"] = "open", ["<A-z>"] = "open" }, { check_aliases = true }))
 end)
 
-test.run("base-tools.keymap overlays defaults by key and inherits action descriptions", function()
+test.it("base-tools.keymap overlays defaults by key and inherits action descriptions", function()
   local defaults = { r = { "open", "close", desc = "Default chain" }, q = "close", x = "open" }
   local overrides = { r = false, x = { "close", desc = "Override" }, ["<F2>"] = "open" }
   local opts = {
@@ -49,7 +50,7 @@ test.run("base-tools.keymap overlays defaults by key and inherits action descrip
   )
 end)
 
-test.run("base-tools.keymap resolves merge and replacement configurations", function()
+test.it("base-tools.keymap resolves merge and replacement configurations", function()
   local opts = { defaults = { q = "close", r = { "open", "refresh" } } }
   local merged = keymap.resolve_config({ bindings = { q = false, r = "refresh", x = "open" } }, opts)
   test.eq({ { lhs = "r", actions = { "refresh" } }, { lhs = "x", actions = { "open" } } }, merged)
@@ -59,7 +60,7 @@ test.run("base-tools.keymap resolves merge and replacement configurations", func
   test.eq(false, pcall(keymap.resolve_config, { strategy = "unknown" }, opts))
 end)
 
-test.run("base-tools.keymap restores only the captured mode and scope", function()
+test.it("base-tools.keymap restores only the captured mode and scope", function()
   local function original()
     return "original"
   end
@@ -94,7 +95,7 @@ test.run("base-tools.keymap restores only the captured mode and scope", function
   vim.keymap.del("c", lhs)
 end)
 
-test.run("base-tools.keymap handles overlapping owners and captures the installed key", function()
+test.it("base-tools.keymap handles overlapping owners and captures the installed key", function()
   local function original() end
   local function replacement() end
   local leader = vim.g.mapleader
@@ -117,7 +118,7 @@ test.run("base-tools.keymap handles overlapping owners and captures the installe
   vim.g.mapleader = leader
 end)
 
-test.run("base-tools.keymap keeps distinct terminal key spellings", function()
+test.it("base-tools.keymap keeps distinct terminal key spellings", function()
   local function tab() end
   local function ctrl_i() end
   local function replacement() end
@@ -134,7 +135,7 @@ test.run("base-tools.keymap keeps distinct terminal key spellings", function()
   api.nvim_buf_delete(buf, { force = true })
 end)
 
-test.run("base-tools.keymap replays original callbacks, expressions and literal keys", function()
+test.it("base-tools.keymap replays original callbacks, expressions and literal keys", function()
   local keys = require("base_tools.keys")
   local feedkeys = api.nvim_feedkeys
   local fed = {}
@@ -182,7 +183,7 @@ test.run("base-tools.keymap replays original callbacks, expressions and literal 
   }, fed)
 end)
 
-test.run("base-tools.keymap replay skips released managed mappings", function()
+test.it("base-tools.keymap replay skips released managed mappings", function()
   local lhs = "<F21>"
   local executed
   vim.keymap.set("i", lhs, function()
@@ -198,3 +199,5 @@ test.run("base-tools.keymap replay skips released managed mappings", function()
   vim.keymap.del("i", lhs)
   test.eq("original", executed)
 end)
+
+test.run()

@@ -993,3 +993,52 @@ nvim --headless -u NONE -i NONE -n -l tests/scrollbar.lua
 nvim --headless -u NONE -i NONE -n -l tests/preview.lua
 nvim --headless -u NONE -i NONE -n -l tests/border_labels.lua
 ```
+
+### Writing plugin tests
+
+Make the plugin and base-tools available on runtimepath before loading the test
+module. No setup or plugin manager is required.
+
+```lua
+local test = require("base_tools.test")
+
+test.describe("document", function()
+  test.before_each(function(t)
+    t:set_env("DOCUMENT_MODE", "test")
+  end)
+
+  test.it("opens a temporary file", function(t)
+    local file = t:tempfile({ "hello" })
+    t:edit(file)
+    test.eq("hello", vim.api.nvim_get_current_line())
+  end)
+end)
+
+test.run()
+```
+
+Registration is synchronous. Call `run()` once at the end of each script.
+It drains the registry, runs cases in order, reports failures with tracebacks,
+and raises after the suite if anything failed. Successful runs return
+`{ passed, failed, skipped }`. Use `skip(reason)` in a case or its setup.
+Nested groups support `before_all` and `after_all` with a shared group context,
+and `before_each` and `after_each` with the case context. Setup runs from
+outer to inner, teardown from inner to outer. Each scope runs its deferred
+callbacks in reverse order even on failure or skip.
+
+- Compare expected then actual with `eq` (deep), `ne`, or `same_ref`. Other
+  assertions include `type(name, value)`, `truthy`, `falsy`, `is_nil`,
+  `not_nil`, `contains(str, literal)`, `matches(str, pattern)` and
+  `raises(literal, fn)`. All accept an optional final message.
+- Use `t:tempdir()`, `t:tempfile(lines?)`, `t:write_file(new_path, lines)`,
+  `t:chdir(path)`, `t:buf(lines?, options?)`, `t:win(config?)`, `t:edit(path)`,
+  `t:set_option(name, global_value)` and `t:set_env(name, value)` for scoped
+  state. Register other cleanup with `t:defer(fn)`. Only tracked changes are
+  restored. Use separate processes for tests requiring a fresh editor.
+- `t:stub(tbl, key, fn?)` and `t:spy(tbl, key)` return a handle with
+  `calls[i]` (arguments with explicit `n`), `:count()` and `:restore()`.
+  A spy calls the original. `t:mock_module(name, value)` replaces a loaded module.
+- `test.wait(predicate, opts?)` waits for a truthy result.
+  `test.eventually(check, opts?)` retries a throwing assertion and reports
+  the last error. Options include `timeout` (1000 ms), `interval` (10 ms)
+  and `message`. Keep retry callbacks free of side effects.

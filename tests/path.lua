@@ -1,8 +1,9 @@
-local t = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local t = require("base_tools.test")
 local path = require("base_tools.path")
 local uv = vim.uv
 
-t.run("absolute paths use a caller-provided directory and preserve literal names", function()
+t.it("absolute paths use a caller-provided directory and preserve literal names", function()
   local root = path.absolute(vim.fn.tempname())
   local options = { cwd = root .. "/src" }
   t.eq(root .. "/docs/a b.md", path.absolute("../docs/./a b.md", options))
@@ -22,7 +23,7 @@ t.run("absolute paths use a caller-provided directory and preserve literal names
   assert(not pcall(path.absolute, root, { symlinks = false }))
 end)
 
-t.run("containment and remapping recognize path components and filesystem roots", function()
+t.it("containment and remapping recognize path components and filesystem roots", function()
   local root = path.absolute(vim.fn.tempname())
   local source = root .. "/src"
   local target = root .. "/lib"
@@ -38,7 +39,7 @@ t.run("containment and remapping recognize path components and filesystem roots"
   t.eq(volume .. "a.lua", path.remap(source .. "/a.lua", source, volume))
 end)
 
-t.run("relative paths support siblings, ancestors, and identical paths", function()
+t.it("relative paths support siblings, ancestors, and identical paths", function()
   local base = path.absolute(vim.fn.tempname())
   t.eq("folder/a.lua", path.relative(base, base .. "/folder/a.lua"))
   t.eq("../docs/a.md", path.relative(base .. "/src", base .. "/docs/a.md"))
@@ -52,7 +53,7 @@ t.run("relative paths support siblings, ancestors, and identical paths", functio
   end
 end)
 
-t.run("symlink resolution keeps missing suffixes and can preserve the final link", function()
+t.it("symlink resolution keeps missing suffixes and can preserve the final link", function()
   if vim.fn.has("win32") == 1 then
     return -- Creating symlinks can require additional permissions on Windows.
   end
@@ -72,3 +73,5 @@ t.run("symlink resolution keeps missing suffixes and can preserve the final link
   vim.fn.delete(root, "rf")
   assert(ok, err)
 end)
+
+t.run()

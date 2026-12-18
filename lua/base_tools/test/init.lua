@@ -51,6 +51,11 @@ local function execute(root)
     counts[status] = counts[status] + 1
     local stream = status == "failed" and io.stderr or io.stdout
     local label = ({ passed = "PASS", failed = "FAIL", skipped = "SKIP" })[status]
+    local fd = status == "failed" and 2 or 1
+    if (vim.env.NO_COLOR or "") == "" and vim.env.TERM ~= "dumb" and vim.uv.guess_handle(fd) == "tty" then
+      local color = ({ passed = 32, failed = 31, skipped = 33 })[status]
+      label = ("\27[%dm%s\27[0m"):format(color, label)
+    end
     stream:write(label, " ", name, detail and "\n" .. detail or "", "\n")
     stream:flush()
   end

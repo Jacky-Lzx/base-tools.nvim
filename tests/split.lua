@@ -1,10 +1,11 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 local split = require("base_tools.split")
 local api = vim.api
 
 local config = { split = "left", win = -1, width = 20 }
 
-test.run("owned splits initialize their buffers and register local mappings", function()
+test.it("owned splits initialize their buffers and register local mappings", function()
   local origin = api.nvim_get_current_win()
   local tab = api.nvim_get_current_tabpage()
   local calls, closed = 0, 0
@@ -48,7 +49,7 @@ test.run("owned splits initialize their buffers and register local mappings", fu
   test.eq(origin, api.nvim_get_current_win())
 end)
 
-test.run("closing the last regular split keeps its tab and unrelated floats", function()
+test.it("closing the last regular split keeps its tab and unrelated floats", function()
   local origin = api.nvim_get_current_win()
   local tabs = #api.nvim_list_tabpages()
   local view = split.open({ config = config, enter = true, win_options = { winfixbuf = true } })
@@ -73,7 +74,7 @@ test.run("closing the last regular split keeps its tab and unrelated floats", fu
   api.nvim_buf_delete(floating_buf, { force = true })
 end)
 
-test.run("the last split restores a replacement buffer and its local options", function()
+test.it("the last split restores a replacement buffer and its local options", function()
   local origin = api.nvim_get_current_win()
   local source = api.nvim_win_get_buf(origin)
   local scrolloff = vim.go.scrolloff
@@ -99,7 +100,7 @@ test.run("the last split restores a replacement buffer and its local options", f
   assert(not api.nvim_buf_is_valid(view.buf))
 end)
 
-test.run("the last split releases its scratch buffer when the fallback fails", function()
+test.it("the last split releases its scratch buffer when the fallback fails", function()
   local tab = api.nvim_get_current_tabpage()
   vim.cmd.tabnew()
   local origin = api.nvim_get_current_win()
@@ -122,7 +123,7 @@ test.run("the last split releases its scratch buffer when the fallback fails", f
   test.eq(tab, api.nvim_get_current_tabpage())
 end)
 
-test.run("native split, buffer and tab closure notify the owner once", function()
+test.it("native split, buffer and tab closure notify the owner once", function()
   local home = api.nvim_get_current_tabpage()
   for _, command in ipairs({ "close", "bwipeout!", "tabclose" }) do
     vim.cmd.tabnew()
@@ -149,7 +150,7 @@ test.run("native split, buffer and tab closure notify the owner once", function(
   end
 end)
 
-test.run("native window closure also cleans up a surviving scratch buffer", function()
+test.it("native window closure also cleans up a surviving scratch buffer", function()
   local closed = 0
   local view = split.open({
     config = config,
@@ -165,7 +166,7 @@ test.run("native window closure also cleans up a surviving scratch buffer", func
   test.eq(1, closed)
 end)
 
-test.run("split open rolls back partial resources and close errors do not leak windows", function()
+test.it("split open rolls back partial resources and close errors do not leak windows", function()
   local function count()
     return { #api.nvim_list_wins(), #api.nvim_list_bufs() }
   end
@@ -196,3 +197,5 @@ test.run("split open rolls back partial resources and close errors do not leak w
   test.eq(before, count())
   view:close()
 end)
+
+test.run()

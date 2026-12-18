@@ -1,8 +1,9 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 local buffer = require("base_tools.buffer")
 local api = vim.api
 
-test.run("Scratch buffer keeps its contents after leaving a split by default", function()
+test.it("Scratch buffer keeps its contents after leaving a split by default", function()
   local owner = api.nvim_get_current_win()
   local buf = buffer.scratch()
   test.eq("hide", vim.bo[buf].bufhidden)
@@ -19,7 +20,7 @@ test.run("Scratch buffer keeps its contents after leaving a split by default", f
   api.nvim_buf_delete(buf, { force = true })
 end)
 
-test.run("Scratch buffer with wipe is released after the last split closes", function()
+test.it("Scratch buffer with wipe is released after the last split closes", function()
   local owner = api.nvim_get_current_win()
   local buf = buffer.scratch({ bufhidden = "wipe", modifiable = false })
   test.eq(false, vim.bo[buf].modifiable)
@@ -31,7 +32,7 @@ test.run("Scratch buffer with wipe is released after the last split closes", fun
   test.eq(false, api.nvim_buf_is_valid(buf))
 end)
 
-test.run("Scratch buffers accept names and clean up failed naming", function()
+test.it("Scratch buffers accept names and clean up failed naming", function()
   local named = buffer.scratch({ name = "base-tools://scratch" })
   test.eq("base-tools://scratch", api.nvim_buf_get_name(named))
 
@@ -49,3 +50,5 @@ test.run("Scratch buffers accept names and clean up failed naming", function()
   api.nvim_buf_delete(named, { force = true })
   api.nvim_buf_delete(computed, { force = true })
 end)
+
+test.run()

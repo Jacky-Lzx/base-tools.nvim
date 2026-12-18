@@ -1,7 +1,8 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 local timer = require("base_tools.timer")
 
-test.run("base-tools.timer restart and cancel", function()
+test.it("base-tools.timer restart and cancel", function()
   local task = timer.new()
   local calls = {}
   local function record(value)
@@ -31,7 +32,7 @@ test.run("base-tools.timer restart and cancel", function()
   task:close()
 end)
 
-test.run("base-tools.timer close after the UV deadline", function()
+test.it("base-tools.timer close after the UV deadline", function()
   local task = timer.new()
   local called, expired, drained = false, false, false
   task:start(1, function()
@@ -60,3 +61,5 @@ test.run("base-tools.timer close after the UV deadline", function()
   test.eq(false, called)
   test.eq(false, pcall(task.start, task, 0, function() end))
 end)
+
+test.run()

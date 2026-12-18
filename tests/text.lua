@@ -1,6 +1,7 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 
-test.run("base-tools.text", function()
+test.it("base-tools.text", function()
   local text = require("base_tools.text")
 
   local eq = test.eq
@@ -20,3 +21,5 @@ test.run("base-tools.text", function()
   eq({ ".", 0, 0, 0 }, { text.clip("abcd", 1) })
   vim.o.ambiwidth = "single"
 end)
+
+test.run()

@@ -1,4 +1,5 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 local buffer = require("base_tools.buffer")
 local footer = require("base_tools.footer")
 local api = vim.api
@@ -14,7 +15,7 @@ local function rendered(win)
   }).str
 end
 
-test.run("Window footers align plain text and prioritize left labels when narrow", function()
+test.it("Window footers align plain text and prioritize left labels when narrow", function()
   local buf = buffer.scratch({ bufhidden = "wipe" })
   local win = split(buf, 24)
   local other = api.nvim_get_current_win()
@@ -40,7 +41,7 @@ test.run("Window footers align plain text and prioritize left labels when narrow
   api.nvim_win_close(win, false)
 end)
 
-test.run("Window footers restore their own options and preserve later replacements", function()
+test.it("Window footers restore their own options and preserve later replacements", function()
   local win = split(buffer.scratch({ bufhidden = "wipe" }), 24)
   local first = footer.attach(win, { left = "one" })
   local second = footer.attach(win, { left = "two" })
@@ -60,7 +61,7 @@ test.run("Window footers restore their own options and preserve later replacemen
   test.eq(false, released:update({ left = "closed" }))
 end)
 
-test.run("Window footers keep buffer-specific options when the window switches buffers", function()
+test.it("Window footers keep buffer-specific options when the window switches buffers", function()
   local original = buffer.scratch()
   local temporary = buffer.scratch()
   local win = split(original, 24)
@@ -83,3 +84,5 @@ test.run("Window footers keep buffer-specific options when the window switches b
   api.nvim_buf_delete(original, { force = true })
   api.nvim_buf_delete(temporary, { force = true })
 end)
+
+test.run()

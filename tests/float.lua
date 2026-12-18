@@ -1,6 +1,7 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 
-test.run("base-tools.float", function()
+test.it("base-tools.float", function()
   local api = vim.api
   local float = require("base_tools.float")
 
@@ -43,7 +44,7 @@ test.run("base-tools.float", function()
   api.nvim_buf_delete(borrowed, { force = true })
 end)
 
-test.run("float mappings follow focus and the displayed buffer", function()
+test.it("float mappings follow focus and the displayed buffer", function()
   local api = vim.api
   local float = require("base_tools.float")
   local origin = api.nvim_get_current_win()
@@ -94,7 +95,7 @@ test.run("float mappings follow focus and the displayed buffer", function()
   api.nvim_buf_delete(second, { force = true })
 end)
 
-test.run("preview detach restores mappings in its borrowed window", function()
+test.it("preview detach restores mappings in its borrowed window", function()
   local api = vim.api
   local buf = api.nvim_get_current_buf()
   local win = api.nvim_open_win(buf, true, { relative = "editor", row = 1, col = 2, width = 12, height = 2 })
@@ -108,7 +109,7 @@ test.run("preview detach restores mappings in its borrowed window", function()
   api.nvim_win_close(win, true)
 end)
 
-test.run("dedicated preview mappings survive focus changes without changing identity", function()
+test.it("dedicated preview mappings survive focus changes without changing identity", function()
   local api = vim.api
   local origin = api.nvim_get_current_win()
   local preview = require("base_tools.preview").open({
@@ -143,3 +144,5 @@ test.run("dedicated preview mappings survive focus changes without changing iden
   preview:close()
   api.nvim_buf_delete(second, { force = true })
 end)
+
+test.run()

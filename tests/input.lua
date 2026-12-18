@@ -1,8 +1,9 @@
-local t = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local t = require("base_tools.test")
 local input = require("base_tools.input")
 local api = vim.api
 
-t.run("input float options are shared and do not open a window", function()
+t.it("input float options are shared and do not open a window", function()
   local style = { row = 3, width = 30, border = "single", winblend = 10 }
   local windows = #api.nvim_list_wins()
   local frame = input.float_options(style, { height = 4, title = "Authentication" })
@@ -16,7 +17,7 @@ t.run("input float options are shared and do not open a window", function()
   t.eq(nil, style.title)
 end)
 
-t.run("input float footer follows the border independently of the title", function()
+t.it("input float footer follows the border independently of the title", function()
   local footer = { { "Esc cancel", "Comment" } }
   local options = { footer = footer, footer_pos = "right" }
   local frame = input.float_options({ border = "single" }, options)
@@ -30,7 +31,7 @@ t.run("input float footer follows the border independently of the title", functi
   end
 end)
 
-t.run("input float options pass through shared border labels", function()
+t.it("input float options pass through shared border labels", function()
   local labels = { top = { center = "Authentication" }, bottom = { right = "Esc cancel" } }
   local options = input.float_options({ border = "single", width = 30 }, { border_labels = labels })
   t.eq(labels, options.border_labels)
@@ -41,7 +42,7 @@ t.run("input float options pass through shared border labels", function()
   view:close()
 end)
 
-t.run("editable input feedback keeps other border labels and restores the original left label", function()
+t.it("editable input feedback keeps other border labels and restores the original left label", function()
   local handle = input.open({
     default = "draft",
     prompt = "Value: ",
@@ -72,7 +73,7 @@ t.run("editable input feedback keeps other border labels and restores the origin
   end))
 end)
 
-t.run("input handle returns layout and cancels once after cleanup", function()
+t.it("input handle returns layout and cancels once after cleanup", function()
   local original = api.nvim_get_current_win()
   local calls = 0
   local opened
@@ -95,7 +96,7 @@ t.run("input handle returns layout and cancels once after cleanup", function()
   t.eq(nil, handle:get_layout())
 end)
 
-t.run("input reserves prompt space and cleans up both windows on native close", function()
+t.it("input reserves prompt space and cleans up both windows on native close", function()
   local prompt = "编辑路径: "
   local path = "/some/long/directory/file.lua"
   for _, width in ipairs({ 40, 14 }) do
@@ -131,7 +132,7 @@ t.run("input reserves prompt space and cleans up both windows on native close", 
   end
 end)
 
-t.run("input fills the space on its right after a long-line cursor jump", function()
+t.it("input fills the space on its right after a long-line cursor jump", function()
   local path = "/目录/with-a-long-name/another/deep/directory/main.lua"
   local handle = input.open({ default = path, prompt = "Path: ", style = { width = 30 } }, function() end)
   assert(vim.wait(1000, function()
@@ -157,7 +158,7 @@ t.run("input fills the space on its right after a long-line cursor jump", functi
   end))
 end)
 
-t.run("input keeps the suffix in view when selecting and replacing a fragment", function()
+t.it("input keeps the suffix in view when selecting and replacing a fragment", function()
   local prefix, stem, suffix = "/目录/" .. ("nested/"):rep(8), "privileged", ".lua"
   local path = prefix .. stem .. suffix
   local controller = input.new({ escape_to_normal = true })
@@ -195,7 +196,7 @@ t.run("input keeps the suffix in view when selecting and replacing a fragment", 
   end))
 end)
 
-t.run("input file completion resolves relative values against an explicit directory", function()
+t.it("input file completion resolves relative values against an explicit directory", function()
   local origin_cwd = vim.fn.getcwd()
   local directory = vim.fn.tempname() .. " [input] directory"
   assert(vim.fn.mkdir(directory .. "/nested dir", "p") == 1)
@@ -225,3 +226,5 @@ t.run("input file completion resolves relative values against an explicit direct
   end))
   assert(vim.fn.delete(directory, "rf") == 0)
 end)
+
+t.run()

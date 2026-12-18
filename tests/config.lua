@@ -1,8 +1,9 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 local config = require("base_tools.config")
 local validators = require("base_tools.config.validators")
 
-test.run("base-tools config merges dictionaries and replaces lists and explicit paths", function()
+test.it("base-tools config merges dictionaries and replaces lists and explicit paths", function()
   local store = config.new({
     buffer = { default = { signs = true } },
     lazygit = { default = { args = { "--first", "--second" }, theme = true } },
@@ -40,7 +41,7 @@ test.run("base-tools config merges dictionaries and replaces lists and explicit 
   test.eq({}, replacing:resolve({ status = {} }).status)
 end)
 
-test.run("base-tools config paths return false, missing values and detached copies", function()
+test.it("base-tools config paths return false, missing values and detached copies", function()
   local store =
     config.new({ buffer = { default = false }, overlay = { default = { signs = false, args = { "first" } } } })
   test.eq(false, store:get("buffer"))
@@ -55,7 +56,7 @@ test.run("base-tools config paths return false, missing values and detached copi
   test.eq({ signs = false, args = { "first" } }, store:get("overlay"))
 end)
 
-test.run("base-tools config sections merge current values and validate in the parent", function()
+test.it("base-tools config sections merge current values and validate in the parent", function()
   local store = config.new({
     limit = { default = 10 },
     panel = {
@@ -98,7 +99,7 @@ test.run("base-tools config sections merge current values and validate in the pa
   test.eq(2, section:get("width"))
 end)
 
-test.run("base-tools config section merges honor replacements and choice defaults", function()
+test.it("base-tools config section merges honor replacements and choice defaults", function()
   local store = config.new({
     mapping = { default = { q = "close" }, replace = true },
     buffer = {
@@ -123,7 +124,7 @@ test.run("base-tools config section merges honor replacements and choice default
   assert(not pcall(buffer.merge, buffer, true))
 end)
 
-test.run("base-tools config instances own defaults, candidates and changes", function()
+test.it("base-tools config instances own defaults, candidates and changes", function()
   local definition = { signs = { default = false }, map = { default = { q = "close" }, replace = true } }
   local store = config.new(definition)
   local another = config.new(definition)
@@ -160,7 +161,7 @@ test.run("base-tools config instances own defaults, candidates and changes", fun
   test.eq({ signs = false, map = { q = "close" } }, store:get())
 end)
 
-test.run("base-tools config validates before applying and publishing writes", function()
+test.it("base-tools config validates before applying and publishing writes", function()
   local function validate(range)
     assert(range.min <= range.max, "range.min must not exceed range.max")
     range.max = -1
@@ -199,7 +200,7 @@ test.run("base-tools config validates before applying and publishing writes", fu
   test.eq({ min = 1, max = 3 }, store:get("range"))
 end)
 
-test.run("base-tools config toggles existing booleans through validation and apply", function()
+test.it("base-tools config toggles existing booleans through validation and apply", function()
   local store = config.new({
     buffer = { default = { signs = false, debounce = 100 } },
     disabled = { default = false, validate = validators.one_of({ false }) },
@@ -229,7 +230,7 @@ test.run("base-tools config toggles existing booleans through validation and app
   test.eq({ buffer = { signs = false, debounce = 100 }, disabled = false }, store:get())
 end)
 
-test.run("base-tools configure resolves from defaults and applies only a valid candidate", function()
+test.it("base-tools configure resolves from defaults and applies only a valid candidate", function()
   local store = config.new({ enabled = { default = true }, size = { default = 10, validate = validators.range(0) } })
   store:change({ "enabled" }, false)
   local calls = 0
@@ -251,7 +252,7 @@ test.run("base-tools configure resolves from defaults and applies only a valid c
   test.eq({ enabled = true, size = 10 }, store:get())
 end)
 
-test.run("base-tools sets and clears declared optional fields", function()
+test.it("base-tools sets and clears declared optional fields", function()
   local store = config.new({
     buffer = {
       fields = {
@@ -288,7 +289,7 @@ test.run("base-tools sets and clears declared optional fields", function()
   test.eq(nil, store:get(unpack(path)))
 end)
 
-test.run("base-tools config validates only affected field paths for a change", function()
+test.it("base-tools config validates only affected field paths for a change", function()
   local calls = {}
   local debounce = validators.range(0, 1000)
   local function track(name, validate)
@@ -352,7 +353,7 @@ test.run("base-tools config validates only affected field paths for a change", f
   test.eq(200, store:get("buffer", "debounce"))
 end)
 
-test.run("base-tools compiles nested rules and skips disabled section descendants", function()
+test.it("base-tools compiles nested rules and skips disabled section descendants", function()
   local checks = {}
   local buffer = {
     signs = {
@@ -427,7 +428,7 @@ test.run("base-tools compiles nested rules and skips disabled section descendant
   assert(not pcall(store.change, store, { "buffer", "signs" }, true))
 end)
 
-test.run("base-tools accepts numeric paths and rejects malformed definitions", function()
+test.it("base-tools accepts numeric paths and rejects malformed definitions", function()
   local store = config.new({
     row = { fields = { [1] = { default = true, validate = validators.type("boolean") }, label = { default = "row" } } },
   })
@@ -441,7 +442,7 @@ test.run("base-tools accepts numeric paths and rejects malformed definitions", f
   assert(not pcall(config.new, cycle))
 end)
 
-test.run("base-tools derives defaults, validation and replacement from one definition", function()
+test.it("base-tools derives defaults, validation and replacement from one definition", function()
   local panel = { q = "close" }
   local function on_attach() end
   local store = config.new({
@@ -486,7 +487,7 @@ test.run("base-tools derives defaults, validation and replacement from one defin
   test.eq({ signs = false, debounce = 100 }, store:get("buffer"))
 end)
 
-test.run("base-tools supports literal choice defaults and rejects ambiguous definitions", function()
+test.it("base-tools supports literal choice defaults and rejects ambiguous definitions", function()
   local store = config.new({
     mode = { default_choice = "off", choices = { off = { value = false }, auto = { value = "auto" } } },
     section = {
@@ -510,7 +511,7 @@ test.run("base-tools supports literal choice defaults and rejects ambiguous defi
   invalid_choice({ first = { value = false, fields = {} } }, "first")
 end)
 
-test.run("base-tools resolves overrides against the selected table branch defaults", function()
+test.it("base-tools resolves overrides against the selected table branch defaults", function()
   local function off_by_default(fields, replace)
     return {
       default_choice = "off",
@@ -539,7 +540,7 @@ test.run("base-tools resolves overrides against the selected table branch defaul
   test.eq({ buffer = { signs = true, mapping = {}, nested = {} }, replacement = {} }, opts)
 end)
 
-test.run("base-tools config validator templates support bounds, choices and optional values", function()
+test.it("base-tools config validator templates support bounds, choices and optional values", function()
   local function accepts(rule, value)
     return (rule(value))
   end
@@ -599,7 +600,7 @@ test.run("base-tools config validator templates support bounds, choices and opti
   test.eq(false, value.enabled)
 end)
 
-test.run("base-tools config validates nonempty strings and contiguous lists", function()
+test.it("base-tools config validates nonempty strings and contiguous lists", function()
   local nonempty = validators.nonempty_string()
   assert(nonempty("lua") and nonempty(" "))
   assert(not nonempty("") and not nonempty(1))
@@ -613,7 +614,7 @@ test.run("base-tools config validates nonempty strings and contiguous lists", fu
   test.eq("[2] must be a nonempty string", message)
 end)
 
-test.run("base-tools config validates map keys and values and forwards the configuration getter", function()
+test.it("base-tools config validates map keys and values and forwards the configuration getter", function()
   local boolean_map = validators.map_of(validators.type("boolean"), validators.type("string"))
   assert(boolean_map({}) and boolean_map({ lua = false, rust = true }))
   assert(not boolean_map("lua"))
@@ -641,7 +642,7 @@ test.run("base-tools config validates map keys and values and forwards the confi
   assert(not pcall(store.configure, store, { prefix = "y", groups = { y = { "x-two" } } }))
 end)
 
-test.run("base-tools config validates keymaps with the resolver's options", function()
+test.it("base-tools config validates keymaps with the resolver's options", function()
   local validate = validators.keymap({
     defaults = { ["<A-q>"] = "close" },
     actions = { close = true, open = true },
@@ -665,3 +666,5 @@ test.run("base-tools config validates keymaps with the resolver's options", func
   assert(tostring(err):find("strategy must be", 1, true), tostring(err))
   test.eq({}, store:get("ui", "keymap"))
 end)
+
+test.run()

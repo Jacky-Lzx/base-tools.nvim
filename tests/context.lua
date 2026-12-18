@@ -1,4 +1,5 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 local context = require("base_tools.context")
 local first = context.new("one.nvim")
 local second = context.new("two.nvim")
@@ -10,7 +11,7 @@ local function fails(expected, fn, ...)
   return err
 end
 
-test.run("error contexts isolate config owners and inherit through sections", function()
+test.it("error contexts isolate config owners and inherit through sections", function()
   local config = require("base_tools.config")
   local validators = require("base_tools.config.validators")
   local schema = { tree = { fields = { width = { default = 40, validate = validators.range(10) } } } }
@@ -39,7 +40,7 @@ test.run("error contexts isolate config owners and inherit through sections", fu
   test.eq(45, alpha:get("tree", "width"))
 end)
 
-test.run("error contexts distinguish registration and command execution", function()
+test.it("error contexts distinguish registration and command execution", function()
   local commands = require("base_tools.user_command")
   local alpha = commands.new({ context = first })
   local beta = commands.new({ context = second })
@@ -64,7 +65,7 @@ test.run("error contexts distinguish registration and command execution", functi
   cleanups[1]()
 end)
 
-test.run("error contexts follow nested float resources and preserve cleanup", function()
+test.it("error contexts follow nested float resources and preserve cleanup", function()
   local float = require("base_tools.float")
   local preview = require("base_tools.preview")
   local api = vim.api
@@ -100,7 +101,7 @@ test.run("error contexts follow nested float resources and preserve cleanup", fu
   test.eq(original, { #api.nvim_list_wins(), #api.nvim_list_bufs() })
 end)
 
-test.run("derived contexts prefix keymap descriptions while keeping the diagnostic owner", function()
+test.it("derived contexts prefix keymap descriptions while keeping the diagnostic owner", function()
   local api = vim.api
   local split = require("base_tools.split")
   local float = require("base_tools.float")
@@ -126,7 +127,7 @@ test.run("derived contexts prefix keymap descriptions while keeping the diagnost
   floating:close()
 end)
 
-test.run("error contexts preserve asynchronous process results", function()
+test.it("error contexts preserve asynchronous process results", function()
   local process = require("base_tools.process")
   local alpha = process.new({ context = first })
   local beta = process.new({ context = second })
@@ -154,7 +155,7 @@ test.run("error contexts preserve asynchronous process results", function()
   beta:close()
 end)
 
-test.run("timers, lifecycle and stateless helpers accept the same context", function()
+test.it("timers, lifecycle and stateless helpers accept the same context", function()
   local timer = require("base_tools.timer").new({ context = vim.deepcopy(first) })
   timer:close()
   fails("one.nvim [timer.start]: cannot start a closed timer", timer.start, timer, 0, function() end)
@@ -168,7 +169,7 @@ test.run("timers, lifecycle and stateless helpers accept the same context", func
   fails("one.nvim [keys.encode]:", require("base_tools.keys").encode, false, nil, { context = first })
 end)
 
-test.run("context notifications supply a title and body with an attributed fallback", function()
+test.it("context notifications supply a title and body with an attributed fallback", function()
   local notify = vim.notify
   local calls = {}
   vim.notify = function(message, level, opts)
@@ -199,3 +200,5 @@ test.run("context notifications supply a title and body with an attributed fallb
     { "one.nvim: Fallback", warn, { source = "one.nvim", title = "one.nvim", body = "Display override" } },
   }, calls)
 end)
+
+test.run()

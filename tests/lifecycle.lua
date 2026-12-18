@@ -1,6 +1,7 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 
-test.run("base-tools.lifecycle", function()
+test.it("base-tools.lifecycle", function()
   local lifecycle = require("base_tools.lifecycle")
   local name = "base_tools.test_feature"
   local loads, starts, stops = 0, 0, 0
@@ -68,3 +69,5 @@ test.run("base-tools.lifecycle", function()
   test.eq(1, loads)
   package.loaded[name], package.preload[name] = nil, nil
 end)
+
+test.run()

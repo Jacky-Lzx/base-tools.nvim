@@ -1,6 +1,7 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 
-test.run("view window keys follow focus, buffer replacement, and detach", function()
+test.it("view window keys follow focus, buffer replacement, and detach", function()
   local api = vim.api
   local origin = api.nvim_get_current_win()
   local first = api.nvim_create_buf(false, true)
@@ -76,7 +77,7 @@ test.run("view window keys follow focus, buffer replacement, and detach", functi
   api.nvim_buf_delete(second, { force = true })
 end)
 
-test.run("base-tools temporary window options restore the current owner", function()
+test.it("base-tools temporary window options restore the current owner", function()
   local window = require("base_tools.window")
   local original_win = vim.api.nvim_get_current_win()
   vim.cmd.vsplit()
@@ -119,3 +120,5 @@ test.run("base-tools temporary window options restore the current owner", functi
   outer()
   test.eq(original_win, vim.api.nvim_get_current_win())
 end)
+
+test.run()

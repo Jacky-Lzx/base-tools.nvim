@@ -2,7 +2,7 @@ local api = vim.api
 
 ---@class BaseTestContext
 ---@field private cleanups fun()[]
-local Context = require("base_tools.test.mock")
+local Context = vim.tbl_extend("error", {}, require("base_tools.test.mock"))
 Context.__index = Context
 
 function Context.new()
@@ -120,10 +120,10 @@ end
 
 function Context:edit(path)
   local win, old = api.nvim_get_current_win(), api.nvim_get_current_buf()
-  local existing = vim.fn.bufnr(path)
-  vim.cmd.edit({ args = { path } })
-  local buf = api.nvim_get_current_buf()
-  if existing == -1 then
+  local before = api.nvim_list_bufs()
+  local buf = vim.fn.bufadd(path)
+  assert(buf > 0, path)
+  if not vim.tbl_contains(before, buf) then
     track_buffer(self, buf)
   end
   self:defer(function()
@@ -131,6 +131,7 @@ function Context:edit(path)
       api.nvim_win_set_buf(win, old)
     end
   end)
+  api.nvim_win_set_buf(win, buf)
   return buf
 end
 

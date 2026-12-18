@@ -1,7 +1,8 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 local file = require("base_tools.file")
 
-test.run("base-tools.file reads exact bytes and reports missing files", function()
+test.it("base-tools.file reads exact bytes and reports missing files", function()
   local root = vim.fn.tempname()
   vim.fn.mkdir(root, "p")
   local path, empty = root .. "/sample", root .. "/empty"
@@ -16,7 +17,7 @@ test.run("base-tools.file reads exact bytes and reports missing files", function
   vim.fn.delete(root, "rf")
 end)
 
-test.run("base-tools.file reads a bounded regular-file prefix", function()
+test.it("base-tools.file reads a bounded regular-file prefix", function()
   local root = vim.fn.tempname()
   vim.fn.mkdir(root, "p")
   local path = root .. "/sample"
@@ -47,7 +48,7 @@ test.run("base-tools.file reads a bounded regular-file prefix", function()
   vim.fn.delete(root, "rf")
 end)
 
-test.run("base-tools.file cancellation closes descriptors and suppresses queued results", function()
+test.it("base-tools.file cancellation closes descriptors and suppresses queued results", function()
   local uv = vim.uv
   local open, stat, read, close = uv.fs_open, uv.fs_fstat, uv.fs_read, uv.fs_close
   local opened, stated, reading
@@ -103,7 +104,7 @@ test.run("base-tools.file cancellation closes descriptors and suppresses queued 
   test.eq(0, calls)
 end)
 
-test.run("base-tools.file creates empty and binary files without overwriting", function()
+test.it("base-tools.file creates empty and binary files without overwriting", function()
   local root = vim.fn.tempname()
   vim.fn.mkdir(root, "p")
   local path, empty = root .. "/sample", root .. "/empty"
@@ -119,7 +120,7 @@ test.run("base-tools.file creates empty and binary files without overwriting", f
   vim.fn.delete(root, "rf")
 end)
 
-test.run("base-tools.file handles short writes and removes failed exclusive files", function()
+test.it("base-tools.file handles short writes and removes failed exclusive files", function()
   local root = vim.fn.tempname()
   vim.fn.mkdir(root, "p")
   local uv = vim.uv
@@ -168,7 +169,7 @@ test.run("base-tools.file handles short writes and removes failed exclusive file
   assert(ok, err)
 end)
 
-test.run("base-tools.file atomically replaces files through a sibling temporary", function()
+test.it("base-tools.file atomically replaces files through a sibling temporary", function()
   local root = vim.fn.tempname()
   vim.fn.mkdir(root, "p")
   local path, created = root .. "/sample", root .. "/created"
@@ -201,7 +202,7 @@ test.run("base-tools.file atomically replaces files through a sibling temporary"
   vim.fn.delete(root, "rf")
 end)
 
-test.run("base-tools.file keeps destinations and removes temporaries on failed replacement", function()
+test.it("base-tools.file keeps destinations and removes temporaries on failed replacement", function()
   local root = vim.fn.tempname()
   vim.fn.mkdir(root, "p")
   local path = root .. "/sample"
@@ -243,7 +244,7 @@ test.run("base-tools.file keeps destinations and removes temporaries on failed r
   assert(ok, err)
 end)
 
-test.run("base-tools.file handles JSON values and preserves files on encoding failure", function()
+test.it("base-tools.file handles JSON values and preserves files on encoding failure", function()
   local path = vim.fn.tempname()
   local missing, err = file.read_json(path)
   test.eq(nil, missing)
@@ -263,7 +264,7 @@ test.run("base-tools.file handles JSON values and preserves files on encoding fa
   vim.fn.delete(path)
 end)
 
-test.run("base-tools.file limits stale cleanup to selected temporary files", function()
+test.it("base-tools.file limits stale cleanup to selected temporary files", function()
   local root = vim.fn.tempname()
   vim.fn.mkdir(root, "p")
   local live = file.temporary_path(root, ".vim")
@@ -294,7 +295,7 @@ test.run("base-tools.file limits stale cleanup to selected temporary files", fun
   vim.fn.delete(root, "rf")
 end)
 
-test.run("base-tools.file creates private directories and respects existing paths", function()
+test.it("base-tools.file creates private directories and respects existing paths", function()
   local root = vim.fn.tempname()
   local path = root .. "/nested/state"
   assert(file.ensure_directory(path))
@@ -307,3 +308,5 @@ test.run("base-tools.file creates private directories and respects existing path
   assert(err)
   vim.fn.delete(root, "rf")
 end)
+
+test.run()

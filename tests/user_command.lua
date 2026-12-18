@@ -1,8 +1,9 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 local commands = require("base_tools.user_command")
 local api = vim.api
 
-test.run("base-tools command groups expose the original argument tail", function()
+test.it("base-tools command groups expose the original argument tail", function()
   local name = "BaseToolsRawTailFixture"
   local tail
   local cleanup = commands.new().create_group(name, {
@@ -23,7 +24,7 @@ test.run("base-tools command groups expose the original argument tail", function
   cleanup()
 end)
 
-test.run("base-tools matches literal command completion candidates", function()
+test.it("base-tools matches literal command completion candidates", function()
   local candidates = { "backlinks", "follow_link", "link", "search" }
   local wildoptions = vim.o.wildoptions
   vim.o.wildoptions = ""
@@ -40,7 +41,7 @@ test.run("base-tools matches literal command completion candidates", function()
   test.eq({}, missing)
 end)
 
-test.run("base-tools user command registries isolate global and buffer ownership", function()
+test.it("base-tools user command registries isolate global and buffer ownership", function()
   local first, second = commands.new(), commands.new()
   local name = "BaseToolsOwnedCommandFixture"
   local buffer = api.nvim_create_buf(false, true)
@@ -82,7 +83,7 @@ test.run("base-tools user command registries isolate global and buffer ownership
   test.eq(nil, api.nvim_get_commands({})[name])
 end)
 
-test.run("base-tools batch shares snapshots and cleanup checks ownership once", function()
+test.it("base-tools batch shares snapshots and cleanup checks ownership once", function()
   local registry = commands.new()
   local get_commands = api.nvim_get_commands
   local snapshots = 0
@@ -121,7 +122,7 @@ test.run("base-tools batch shares snapshots and cleanup checks ownership once", 
   local_cleanups[1]()
 end)
 
-test.run("base-tools batch checks conflicts and retains successful registrations on error", function()
+test.it("base-tools batch checks conflicts and retains successful registrations on error", function()
   local registry = commands.new()
   local first, foreign = "BaseToolsBatchValid", "BaseToolsBatchForeign"
   local callback = function() end
@@ -144,7 +145,7 @@ test.run("base-tools batch checks conflicts and retains successful registrations
   api.nvim_del_user_command(foreign)
 end)
 
-test.run("base-tools command groups dispatch actions and complete by argument position", function()
+test.it("base-tools command groups dispatch actions and complete by argument position", function()
   local registry = commands.new()
   local calls, request = {}
   local function run(args)
@@ -208,7 +209,7 @@ test.run("base-tools command groups dispatch actions and complete by argument po
   test.eq(0, vim.fn.exists(":" .. name))
 end)
 
-test.run("base-tools command groups delegate native path completion in a batch", function()
+test.it("base-tools command groups delegate native path completion in a batch", function()
   local registry = commands.new()
   local folder = vim.fn.tempname()
   vim.fn.mkdir(folder)
@@ -241,7 +242,7 @@ test.run("base-tools command groups delegate native path completion in a batch",
   vim.fn.delete(folder, "rf")
 end)
 
-test.run("base-tools command groups generate a menu and support overriding items", function()
+test.it("base-tools command groups generate a menu and support overriding items", function()
   local registry = commands.new()
   local name = "BaseToolsMenuFixture"
   local spec = {
@@ -323,7 +324,7 @@ test.run("base-tools command groups generate a menu and support overriding items
   vim.ui.select, api.nvim_feedkeys = select, feedkeys
 end)
 
-test.run("base-tools generates action menu labels, variants and visibility", function()
+test.it("base-tools generates action menu labels, variants and visibility", function()
   local registry = commands.new()
   local name = "BaseToolsActionMenuFixture"
   local items, choose, fed, ran
@@ -394,7 +395,7 @@ test.run("base-tools generates action menu labels, variants and visibility", fun
   api.nvim_feedkeys = feedkeys
 end)
 
-test.run("base-tools registries can handle exceptions from Lua commands and subcommands", function()
+test.it("base-tools registries can handle exceptions from Lua commands and subcommands", function()
   local context = require("base_tools.context").new("command-fixture.nvim")
   local problem = {}
   local errors = {}
@@ -440,7 +441,7 @@ test.run("base-tools registries can handle exceptions from Lua commands and subc
   clear_unhandled()
 end)
 
-test.run("base-tools command actions limit arguments and completion independently", function()
+test.it("base-tools command actions limit arguments and completion independently", function()
   local registry = commands.new()
   local name = "BaseToolsArityFixture"
   local last
@@ -476,3 +477,5 @@ test.run("base-tools command actions limit arguments and completion independentl
   test.eq(false, pcall(registry.create_group, name, { actions = { { name = "bad", run = run, nargs = 2 } } }))
   cleanup()
 end)
+
+test.run()

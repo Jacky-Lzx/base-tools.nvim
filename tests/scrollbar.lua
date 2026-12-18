@@ -1,6 +1,7 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 
-test.run("base-tools.scrollbar", function()
+test.it("base-tools.scrollbar", function()
   local api = vim.api
   local float = require("base_tools.float")
   local scrollbar = require("base_tools.scrollbar")
@@ -53,3 +54,5 @@ test.run("base-tools.scrollbar", function()
   eq(false, api.nvim_buf_is_valid(bar_buf))
   bar:close()
 end)
+
+test.run()

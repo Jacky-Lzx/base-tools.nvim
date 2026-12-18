@@ -1,8 +1,9 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 local render = require("base_tools.table").render
 local eq = test.eq
 
-test.run("base-tools.table fits columns by priority", function()
+test.it("base-tools.table fits columns by priority", function()
   local opts = {
     width = 40,
     gap = 1,
@@ -36,7 +37,7 @@ test.run("base-tools.table fits columns by priority", function()
   )
 end)
 
-test.run("base-tools.table measures Unicode and formats scalar cells", function()
+test.it("base-tools.table measures Unicode and formats scalar cells", function()
   local columns = { { key = "text" }, { key = "number" }, { key = "flag" }, { key = "empty" } }
   local rows = { { text = "中👩‍💻", number = 12, flag = false }, { text = "a\tb\nc", flag = true } }
   eq({ "中👩‍💻   12  false", "a b c      true" }, render({ width = 40, columns = columns, rows = rows }))
@@ -60,7 +61,7 @@ test.run("base-tools.table measures Unicode and formats scalar cells", function(
   vim.o.ambiwidth = "single"
 end)
 
-test.run("base-tools.table handles empty and invalid inputs", function()
+test.it("base-tools.table handles empty and invalid inputs", function()
   eq({}, render({ width = 20, columns = {}, rows = { {} } }))
   eq({ "Label" }, render({ width = 20, columns = { { key = 1, header = "Label" } }, rows = {} }))
   eq({}, render({ width = 20, columns = { { key = 1 } }, rows = {} }))
@@ -76,3 +77,5 @@ test.run("base-tools.table handles empty and invalid inputs", function()
     assert(not pcall(render, opts), vim.inspect(opts))
   end
 end)
+
+test.run()

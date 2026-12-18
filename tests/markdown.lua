@@ -1,6 +1,7 @@
-local test = dofile("tests/support.lua")
+vim.opt.rtp:prepend(vim.fn.getcwd())
+local test = require("base_tools.test")
 
-test.run("base-tools.markdown conceals fences", function()
+test.it("base-tools.markdown conceals fences", function()
   local api = vim.api
   local eq = test.eq
   local markdown = require("base_tools.markdown")
@@ -63,7 +64,7 @@ test.run("base-tools.markdown conceals fences", function()
   api.nvim_buf_delete(buf, { force = true })
 end)
 
-test.run("base-tools preview renders Markdown documents", function()
+test.it("base-tools preview renders Markdown documents", function()
   local api = vim.api
   local eq = test.eq
   local preview = require("base_tools.preview")
@@ -121,3 +122,5 @@ test.run("base-tools preview renders Markdown documents", function()
   api.nvim_win_close(win, true)
   api.nvim_buf_delete(buf, { force = true })
 end)
+
+test.run()
