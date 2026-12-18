@@ -1,6 +1,6 @@
 local api = vim.api
 
----@class BaseTestContext
+---@class BaseTestContext: BaseTestMocks
 ---@field private cleanups fun()[]
 local Context = vim.tbl_extend("error", {}, require("base_tools.test.mock"))
 Context.__index = Context
@@ -51,10 +51,13 @@ function Context:write_file(path, lines)
   return path
 end
 
+---@param lines? string[]
+---@return string
 function Context:tempfile(lines)
   return self:write_file(vim.fn.tempname(), lines or {})
 end
 
+---@param path string
 function Context:chdir(path)
   local old = vim.fn.getcwd()
   vim.fn.chdir(path)
@@ -63,6 +66,8 @@ function Context:chdir(path)
   end)
 end
 
+---@param name string
+---@param value? string
 function Context:set_env(name, value)
   local old = vim.env[name]
   vim.env[name] = value
@@ -71,6 +76,8 @@ function Context:set_env(name, value)
   end)
 end
 
+---@param name string
+---@param value any
 function Context:set_option(name, value)
   local old = vim.go[name]
   vim.go[name] = value
@@ -118,6 +125,8 @@ function Context:win(opts)
   return win
 end
 
+---@param path string
+---@return integer
 function Context:edit(path)
   local win, old = api.nvim_get_current_win(), api.nvim_get_current_buf()
   local before = api.nvim_list_bufs()

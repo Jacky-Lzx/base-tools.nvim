@@ -1,4 +1,10 @@
 local Context = require("base_tools.test.context")
+---@alias BaseTestHook fun(t: BaseTestContext)
+---@class BaseTest: BaseTestAssertions, BaseTestAsync
+---@field before_all fun(fn: BaseTestHook)
+---@field after_all fun(fn: BaseTestHook)
+---@field before_each fun(fn: BaseTestHook)
+---@field after_each fun(fn: BaseTestHook)
 local M = vim.tbl_extend("error", require("base_tools.test.async"), require("base_tools.test.assert"))
 local function group(name)
   return { name = name, children = {}, before_each = {}, after_each = {}, before_all = {}, after_all = {} }
@@ -8,6 +14,8 @@ local current = group("")
 local running = false
 local skip = {}
 
+---@param name string
+---@param fn fun()
 function M.describe(name, fn)
   assert(not running, "Cannot register during test.run")
   local parent = current
@@ -34,6 +42,7 @@ for _, hook in ipairs({ "before_all", "after_all", "before_each", "after_each" }
   end
 end
 
+---@param reason string
 function M.skip(reason)
   error({ kind = skip, reason = assert(reason) }, 0)
 end
@@ -116,6 +125,7 @@ local function execute(root)
   return counts
 end
 
+---@return { passed: integer, failed: integer, skipped: integer }
 function M.run()
   assert(not running, "Nested test.run")
   local root = current

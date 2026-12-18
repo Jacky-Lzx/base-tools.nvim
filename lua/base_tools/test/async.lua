@@ -1,3 +1,4 @@
+---@class BaseTestAsync
 local M = {}
 
 ---@class BaseTestWaitOptions
