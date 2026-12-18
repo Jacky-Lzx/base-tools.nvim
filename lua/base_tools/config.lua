@@ -13,6 +13,7 @@ local M = {}
 ---@field choice_defaults base_tools.ConfigChoiceDefaults[] Table branch defaults, with ancestors first.
 
 ---@class base_tools.ConfigRules: base_tools.ConfigMergeRules
+---@field sections { path: (string|integer)[], keys: table<string|integer, boolean> }[]
 ---@field fields base_tools.ConfigField[] Validators in application order.
 
 local function check_key(key, check)
@@ -220,8 +221,10 @@ compile_definition = function(definition, prefix, rules, visited, check)
   check(not visited[definition], "Config definition cannot contain cycles")
   visited[definition] = true
 
-  local defaults = {}
+  local defaults, keys = {}, {}
+  rules.sections[#rules.sections + 1] = { path = prefix, keys = keys }
   for _, key in ipairs(sorted_keys(definition, check)) do
+    keys[key] = true
     local entry = definition[key]
     check(type(entry) == "table", "Config definition entries must be tables")
     local path = vim.list_extend(vim.list_slice(prefix), { key })
@@ -273,13 +276,24 @@ local function below_skipped_section(path, skipped)
   return false
 end
 
+local function check_options(sections, snapshot, path, check)
+  for _, section in ipairs(sections) do
+    if not path or intersects(path, section.path) then
+      local value = #section.path == 0 and snapshot or vim.tbl_get(snapshot, unpack(section.path))
+      if type(value) == "table" then
+        for key in pairs(value) do
+          if not section.keys[key] then
+            local full_path = vim.list_extend(vim.list_slice(section.path), { tostring(key) })
+            check(false, "Unknown config option: " .. table.concat(full_path, "."), 0)
+          end
+        end
+      end
+    end
+  end
+end
+
 local function validate_and_apply(self, snapshot, path, apply, check)
   check(not self._committing, "Cannot validate or write config from a validation or apply callback")
-
-  local fields = self._rules.fields
-  if #fields == 0 and not apply then
-    return
-  end
 
   self._committing = true
   local ok, err = pcall(function()
@@ -288,7 +302,8 @@ local function validate_and_apply(self, snapshot, path, apply, check)
     end
 
     local skipped
-    for _, field in ipairs(fields) do
+    check_options(self._rules.sections, snapshot, path, check)
+    for _, field in ipairs(self._rules.fields) do
       if
         (not path or intersects(path, field.path)) and (not skipped or not below_skipped_section(field.path, skipped))
       then
@@ -493,7 +508,7 @@ end
 function M.new(definition, opts)
   local context = opts and opts.context
   local check = Context.checker(context, "config.new")
-  local rules = { replace = {}, choice_defaults = {}, fields = {}, section_checks = {} }
+  local rules = { replace = {}, choice_defaults = {}, sections = {}, fields = {}, section_checks = {} }
   local initial = compile_definition(definition, {}, rules, {}, check)
   vim.list_extend(rules.fields, rules.section_checks)
   rules.section_checks = nil

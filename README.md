@@ -362,6 +362,8 @@ cfg:toggle({ "buffer", "signs" }, true, apply_options)
 Use `default`, `validate` and `replace` on an option to declare its default value, validator and merge behavior.
 Omit `default` for an option with no built-in value.
 A section has a `fields` table for its children and derives its default table from them unless it supplies `default`.
+Unknown options are rejected at the root and in every section declared with `fields`, including section choices.
+For dictionaries with dynamic keys, declare a table option without `fields` and use a validator such as `map_of`.
 Section validators run after their child rules and can check relationships between their values.
 `choices` declares named alternatives that are either distinct scalar `value`s or a single section with `fields`.
 `default_choice` selects the alternative that supplies the default value.

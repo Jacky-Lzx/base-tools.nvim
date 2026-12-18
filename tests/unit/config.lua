@@ -667,4 +667,41 @@ test.it("base-tools config validates keymaps with the resolver's options", funct
   test.eq({}, store:get("ui", "keymap"))
 end)
 
+test.it("base-tools rejects unknown options only at declared configuration levels", function()
+  local definition = {
+    optional = {},
+    map = { default = {} },
+    ui = {
+      fields = {
+        panel = {
+          default_choice = "off",
+          choices = { off = { value = false }, on = { fields = { width = { default = 20 } } } },
+        },
+      },
+    },
+  }
+  local store = config.new(definition)
+  definition.typo = {}
+  local ok, err = pcall(store.resolve, store, { typo = false })
+  assert(not ok and tostring(err):find("Unknown config option: typo", 1, true))
+  local empty = config.new({})
+  assert(not pcall(empty.resolve, empty, { typo = true }))
+  local valid = store:resolve({ optional = true, map = { lua = { "custom" } } })
+  test.eq(true, valid.optional)
+  test.eq({ "custom" }, valid.map.lua)
+
+  local invalid = { panel = { widht = 30 } }
+  local applied = false
+  ok, err = pcall(store.configure, store, { ui = invalid }, function()
+    applied = true
+  end)
+  assert(not ok and tostring(err):find("ui.panel.widht", 1, true))
+  assert(not applied)
+  local ui = store:section("ui")
+  assert(not pcall(ui.merge, ui, invalid))
+  assert(not pcall(store.validate, store, { "ui" }, { typo = true }))
+  assert(not pcall(store.change, store, { "ui" }, invalid))
+  test.eq({ panel = false }, ui:get())
+end)
+
 test.run()
