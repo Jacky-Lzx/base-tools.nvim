@@ -1,0 +1,130 @@
+local M = vim.tbl_extend("error", {}, require("base_tools.test.assert"))
+local function group(name)
+  return { name = name, children = {}, before_each = {}, after_each = {}, before_all = {}, after_all = {} }
+end
+
+local current = group("")
+local running = false
+local skip = {}
+
+function M.describe(name, fn)
+  assert(not running, "Cannot register during test.run")
+  local parent = current
+  current = group(name)
+  table.insert(parent.children, current)
+  local ok, err = xpcall(fn, debug.traceback)
+  current = parent
+  if not ok then
+    error(err, 0)
+  end
+end
+
+---@param name string
+---@param fn fun(t: BaseTestContext)
+function M.it(name, fn)
+  assert(not running, "Cannot register during test.run")
+  table.insert(current.children, { name = name, fn = assert(fn) })
+end
+
+for _, hook in ipairs({ "before_all", "after_all", "before_each", "after_each" }) do
+  M[hook] = function(fn)
+    assert(not running, "Cannot register during test.run")
+    table.insert(current[hook], fn)
+  end
+end
+
+function M.skip(reason)
+  error({ kind = skip, reason = assert(reason) }, 0)
+end
+
+local function traceback(err)
+  if type(err) == "table" and err.kind == skip then
+    return err
+  end
+  return debug.traceback(tostring(err), 2)
+end
+
+local function execute(root)
+  local counts = { passed = 0, failed = 0, skipped = 0 }
+  local function report(status, name, detail)
+    counts[status] = counts[status] + 1
+    local stream = status == "failed" and io.stderr or io.stdout
+    local label = ({ passed = "PASS", failed = "FAIL", skipped = "SKIP" })[status]
+    stream:write(label, " ", name, detail and "\n" .. detail or "", "\n")
+    stream:flush()
+  end
+
+  local function visit(node, path, parents)
+    local errors, skipped = {}, nil
+    local ctx = {}
+    local function call(fn, cleanup)
+      if not cleanup and (#errors > 0 or skipped) then
+        return
+      end
+      local ok, err = xpcall(fn, traceback, ctx)
+      if not ok then
+        if type(err) == "table" and not cleanup and node.fn then
+          skipped = tostring(err.reason)
+        else
+          table.insert(errors, type(err) == "table" and "Invalid skip: " .. tostring(err.reason) or err)
+        end
+      end
+    end
+    if node.fn then
+      for _, parent in ipairs(parents) do
+        for _, fn in ipairs(parent.before_each) do
+          call(fn)
+        end
+      end
+      call(node.fn)
+      for i = #parents, 1, -1 do
+        for _, fn in ipairs(parents[i].after_each) do
+          call(fn, true)
+        end
+      end
+    else
+      for _, fn in ipairs(node.before_all) do
+        call(fn)
+      end
+      if #errors == 0 then
+        table.insert(parents, node)
+        for _, child in ipairs(node.children) do
+          visit(child, path == "" and child.name or path .. " > " .. child.name, parents)
+        end
+        table.remove(parents)
+      end
+      for _, fn in ipairs(node.after_all) do
+        call(fn, true)
+      end
+    end
+    if #errors > 0 then
+      report("failed", path == "" and "suite" or path, table.concat(errors, "\n"))
+    elseif skipped then
+      report("skipped", path, skipped)
+    elseif node.fn then
+      report("passed", path)
+    end
+  end
+  visit(root, "", {})
+  return counts
+end
+
+function M.run()
+  assert(not running, "Nested test.run")
+  local root = current
+  current = group("")
+  running = true
+  local ok, counts = xpcall(execute, debug.traceback, root)
+  running = false
+  if not ok then
+    error(counts, 0)
+  end
+  local summary = ("%d passed, %d failed, %d skipped"):format(counts.passed, counts.failed, counts.skipped)
+  if counts.failed > 0 then
+    error(summary, 0)
+  end
+  print(summary)
+  return counts
+end
+
+return M

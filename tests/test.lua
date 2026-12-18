@@ -1,3 +1,4 @@
+dofile("tests/framework.lua")
 dofile("tests/context.lua")
 dofile("tests/config.lua")
 dofile("tests/text.lua")
