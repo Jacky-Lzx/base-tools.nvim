@@ -88,4 +88,41 @@ function M.path(root, name, spec, remote)
   return vim.fs.normalize(vim.fn.fnamemodify(path, ":p"))
 end
 
+local name = "base-tools.nvim"
+local entry = "lua/base_tools/test/runner.lua"
+
+function M.run(config, args)
+  args = args or arg
+  local opts = M.options(args)
+  local spec = M.normalize(name, config.fixtures[name])
+  local dir
+  if opts.remote then
+    dir = assert(vim.uv.fs_mkdtemp(vim.uv.os_tmpdir() .. "/nvim-test-deps-XXXXXX"))
+    print("Remote dependencies: " .. dir)
+  elseif vim.env.BASE_TOOLS_PATH then
+    spec.path = vim.env.BASE_TOOLS_PATH
+  end
+  config.fixtures[name] = spec
+  config.remote_dir = dir
+  local base = M.path(config.root, name, spec, dir)
+  if (dir or opts.target == "fixtures") and not vim.uv.fs_lstat(base) then
+    M.install(base, spec, entry)
+  end
+  assert(vim.uv.fs_stat(base .. "/" .. entry), "Missing base-tools runner at " .. base .. ". Use --remote or fixtures.")
+  vim.opt.rtp:prepend(base)
+  local runner = require("base_tools.test.runner")
+  -- Older pinned runners only accept the original argument list.
+  local result
+  if runner.run_parsed then
+    result = runner.run_parsed(config, opts)
+  else
+    result = runner.run(config, args)
+  end
+  -- Errors leave the printed directory available for inspection.
+  if dir and not opts.keep then
+    assert(vim.fn.delete(dir, "rf") == 0, "Could not remove " .. dir)
+  end
+  return result
+end
+
 return M
