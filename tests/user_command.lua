@@ -105,7 +105,9 @@ test.run("base-tools batch shares snapshots and cleanup checks ownership once", 
   assert(get_commands({})[second])
   local replace = registry.create(second, callback, { desc = "new registration" })
   cleanups[2]()
-  test.eq("new registration", get_commands({})[second].definition)
+  local current = get_commands({})[second]
+  -- Neovim 0.12 reports Lua command descriptions in definition, 0.13 in desc.
+  test.eq("new registration", current.desc or current.definition)
   replace()
 
   local buffer = api.nvim_create_buf(false, true)
