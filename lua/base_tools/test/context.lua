@@ -144,4 +144,8 @@ function Context:edit(path)
   return buf
 end
 
+function Context:terminal(opts)
+  return require("base_tools.test.terminal").new(self, opts)
+end
+
 return Context
