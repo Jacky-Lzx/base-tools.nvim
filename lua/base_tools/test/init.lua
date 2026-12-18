@@ -55,9 +55,21 @@ local function traceback(err)
 end
 
 local function execute(root)
+  -- Prune groups before running hooks so unselected cases have no side effects.
+  local function select_cases(node, path, filter)
+    if node.fn then
+      return path:find(filter, 1, true) ~= nil
+    end
+    node.children = vim.tbl_filter(function(child)
+      return select_cases(child, path == "" and child.name or path .. " > " .. child.name, filter)
+    end, node.children)
+    return #node.children > 0
+  end
+
   local counts = { passed = 0, failed = 0, skipped = 0 }
   local function report(status, name, detail)
     counts[status] = counts[status] + 1
+    require("base_tools.test.reporter").record(status, name, detail)
     local stream = status == "failed" and io.stderr or io.stdout
     local label = ({ passed = "PASS", failed = "FAIL", skipped = "SKIP" })[status]
     local fd = status == "failed" and 2 or 1
@@ -121,7 +133,9 @@ local function execute(root)
       report("passed", path)
     end
   end
-  visit(root, "", {})
+  if not vim.g.base_test_filter or select_cases(root, "", vim.g.base_test_filter) then
+    visit(root, "", {})
+  end
   return counts
 end
 
