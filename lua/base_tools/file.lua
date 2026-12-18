@@ -174,4 +174,35 @@ function M.write_atomic(path, data, opts)
   return true
 end
 
+---Read one JSON value. A decoded false is a successful result.
+---@param path string
+---@return any value
+---@return string? error
+function M.read_json(path)
+  local data, err = M.read_all(path)
+  if not data then
+    return nil, err
+  end
+  local ok, value = pcall(vim.json.decode, data)
+  if not ok then
+    return nil, tostring(value)
+  end
+  return value
+end
+
+---Encode before touching the destination.
+---@param path string
+---@param value any
+---@param opts? { mode?: integer }
+---@return true? written
+---@return string? error
+---@return string? code
+function M.write_json_atomic(path, value, opts)
+  local ok, data = pcall(vim.json.encode, value)
+  if not ok then
+    return nil, tostring(data)
+  end
+  return M.write_atomic(path, data, opts)
+end
+
 return M

@@ -782,6 +782,12 @@ option, including when nested overrides are released out of order.
 synchronously. It returns a string on success or `nil, error` on an I/O failure.
 Use it for files small enough to read on the editor thread.
 
+`base_tools.file.read_json(path)` decodes a complete file and returns the value
+or `nil, error`. JSON false and null decode to `false` and `vim.NIL`.
+`base_tools.file.write_json_atomic(path, value, opts)` encodes before calling
+`write_atomic` with the same options and results. Encoding errors return
+`nil, error` and leave the destination untouched.
+
 `base_tools.file.write_atomic(path, bytes, { mode = 384 })` writes a sibling
 temporary file and renames it over `path`, replacing an existing file with the
 complete new contents. It returns `true` on success or `nil, error, code` on an

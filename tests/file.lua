@@ -242,3 +242,23 @@ test.run("base-tools.file keeps destinations and removes temporaries on failed r
   vim.fn.delete(root, "rf")
   assert(ok, err)
 end)
+
+test.run("base-tools.file handles JSON values and preserves files on encoding failure", function()
+  local path = vim.fn.tempname()
+  local missing, err = file.read_json(path)
+  test.eq(nil, missing)
+  assert(err)
+  for _, value in ipairs({ { name = "中文", files = { "a" } }, false, vim.NIL }) do
+    assert(file.write_json_atomic(path, value))
+    test.eq(value, file.read_json(path))
+  end
+  local written, encode_err = file.write_json_atomic(path, function() end)
+  test.eq(nil, written)
+  assert(encode_err)
+  test.eq(vim.NIL, file.read_json(path))
+  assert(file.write_atomic(path, "{"))
+  local invalid, decode_err = file.read_json(path)
+  test.eq(nil, invalid)
+  assert(decode_err)
+  vim.fn.delete(path)
+end)
