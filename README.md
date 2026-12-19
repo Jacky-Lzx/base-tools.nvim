@@ -502,8 +502,7 @@ Function providers receive `lead`, `line`, `cursor`, the already completed `args
 the one-based argument `index`.
 The module's `group(name, spec, opts?)` returns a definition tuple for `create_many()`.
 
-Set `menu = true` to add a `menu` subcommand. It uses `vim.ui.select()` to list
-the actions in declaration order. Choosing a generated item fills the command
+Set `menu = true` to add a `menu` subcommand. It lists the actions in declaration order. Choosing a generated item fills the command
 line with the action and leaves it ready for arguments or confirmation.
 Set `default = "menu"` to open it when no action is supplied.
 
@@ -522,8 +521,10 @@ custom list. Items can include a `name` for a custom picker to display.
 
 Set `menu.select(items, opts, on_choice)` to use a selector for this menu.
 It follows the `vim.ui.select()` callback contract. The registry restores the
-original window and runs the selected item. The default uses the current
-`vim.ui.select()`.
+original window and runs the selected item. By default, `user_command.select_menu(items, opts, on_choice[, fallback])`
+loads `selection_tools.command_menu` when the menu opens. If unavailable, it
+uses `fallback` or the current `vim.ui.select`. Set `menu.select = vim.ui.select`
+to bypass adapter discovery.
 
 ## Colors and highlights
 

@@ -101,7 +101,7 @@ end
 ---@class base_tools.UserCommandMenu
 ---@field prompt? string
 ---@field items? fun(defaults: base_tools.UserCommandMenuItem[]): base_tools.UserCommandMenuItem[]
----@field select? fun(items: base_tools.UserCommandMenuItem[], opts: vim.ui.select.Opts, on_choice: fun(item: base_tools.UserCommandMenuItem|nil, index: integer|nil)) Defaults to vim.ui.select.
+---@field select? fun(items: base_tools.UserCommandMenuItem[], opts: vim.ui.select.Opts, on_choice: fun(item: base_tools.UserCommandMenuItem|nil, index: integer|nil)) Defaults to select_menu().
 
 ---@class base_tools.UserCommandGroup
 ---@field actions base_tools.UserCommandAction[] Actions in completion order.
@@ -140,6 +140,17 @@ function M.match_candidates(candidates, lead)
   return vim.tbl_filter(function(value)
     return vim.startswith(value, lead)
   end, candidates)
+end
+
+--- Resolve the optional command picker only when a menu opens.
+---@param items {id:string, label:string, name?:string}[]
+---@param opts vim.ui.select.Opts
+---@param on_choice function
+---@param fallback? function Defaults to the current vim.ui.select.
+function M.select_menu(items, opts, on_choice, fallback)
+  local ok, adapter = pcall(require, "selection_tools.command_menu")
+  local select = ok and type(adapter) == "function" and adapter or fallback or vim.ui.select
+  return select(items, opts, on_choice)
 end
 
 local function command_menu(name, spec, escape_candidate, check)
@@ -191,7 +202,7 @@ local function command_menu(name, spec, escape_candidate, check)
       return
     end
 
-    local select = menu.select or vim.ui.select
+    local select = menu.select or M.select_menu
     select(items, {
       prompt = menu.prompt or name,
       format_item = function(item)

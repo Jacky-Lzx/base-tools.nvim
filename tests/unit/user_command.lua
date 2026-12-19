@@ -242,7 +242,13 @@ test.it("base-tools command groups delegate native path completion in a batch", 
   vim.fn.delete(folder, "rf")
 end)
 
-test.it("base-tools command groups generate a menu and support overriding items", function()
+test.it("base-tools command groups generate a menu and support overriding items", function(t)
+  local module = "selection_tools.command_menu"
+  local probes = 0
+  t:stub(package.preload, module, function()
+    probes = probes + 1
+    error("optional module unavailable")
+  end)
   local registry = commands.new()
   local name = "BaseToolsMenuFixture"
   local spec = {
@@ -266,7 +272,9 @@ test.it("base-tools command groups generate a menu and support overriding items"
 
   registry.create_group(name, spec)
   test.eq({ "menu" }, vim.fn.getcompletion(name .. " men", "cmdline", true))
+  test.eq(0, probes)
   vim.cmd(name)
+  test.eq(1, probes)
   test.eq(name, prompt)
   test.eq({ "status", "export" }, vim.tbl_map(format, items))
   choose(nil)
@@ -279,6 +287,13 @@ test.it("base-tools command groups generate a menu and support overriding items"
   vim.ui.select = function()
     error("custom command menu should bypass vim.ui.select")
   end
+  local adapter_calls = 0
+  t:stub(package.loaded, module, function(...)
+    adapter_calls = adapter_calls + 1
+    record(...)
+  end)
+  vim.cmd(name .. " menu")
+  test.eq(1, adapter_calls)
   spec.menu = {
     prompt = "Custom actions",
     select = function(...)
@@ -316,6 +331,7 @@ test.it("base-tools command groups generate a menu and support overriding items"
   choose(items[2])
   test.eq(first_win, selected)
   test.eq(2, custom_calls)
+  test.eq(1, adapter_calls)
   api.nvim_win_close(other, true)
 
   spec.actions[#spec.actions + 1] = { name = "menu", run = function() end }
