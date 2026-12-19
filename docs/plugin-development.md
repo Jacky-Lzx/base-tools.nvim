@@ -477,6 +477,54 @@ development and license. Omit irrelevant sections. Keep the full option,
 command and API reference in `doc/<plugin>.txt`. Update documentation and
 tests alongside public behavior.
 
+### Neovim help style
+
+Follow [workspace-tools.txt](https://github.com/Jacky-Lzx/workspace-tools.nvim/blob/main/doc/workspace-tools.txt)
+for the layout of `doc/<plugin>.txt`. Use the lowercase, hyphenated plugin
+name without `.nvim` for the filename stem and help tag prefix.
+
+- Start with `*example-tools.txt*`, a literal tab and a one-line summary.
+  Put the root tag `*example-tools*` on the `CONTENTS` heading. List sections
+  in reading order with aligned links such as `|example-tools-quickstart|`.
+- Above each major heading, including `CONTENTS`, put a line of 78 equals
+  signs. Use uppercase headings with the tag right-aligned at column 78.
+  Leave a blank line before the body. Wrap prose at 78 columns.
+- Use backticks for inline code and `|tag|` for help links. Start Lua examples
+  with `>lua`, indent the code four spaces and close with `<` on its own line.
+  End the file with `vim:tw=78:ts=8:noet:ft=help:norl:`.
+
+Use this section order and keep existing public tags working.
+
+| Section | Tag suffix | What to cover |
+| --- | --- | --- |
+| Quick start | `-quickstart` | Requirements, minimal setup, first action and expected result. |
+| Setup | `-setup` | Loading order and a practical configuration example. |
+| Lifecycle | `-lifecycle` | Repeated setup, disable, enable, disposal and retained state. |
+| Commands | `-commands` | Root menu, subcommands, arguments, defaults and effects. |
+| Lua API | `-api` | Version, calls, return values, errors and side effects. |
+| Options | `-options` | A complete setup example with defaults, accepted values and comments explaining each option. |
+| Plugin-specific topics | Descriptive suffixes | Integrations, fallbacks, storage or behavior where relevant. |
+| Troubleshooting | `-troubleshooting` | Health checks, inspection commands and remedies for common failures. |
+
+In `COMMANDS`, put the root tag on its own line. Give each direct action a
+right-aligned tag above the command syntax. Show optional arguments in square
+brackets and indent the description four spaces.
+
+```vimdoc
+*:ExampleTools*
+
+`:ExampleTools [menu]`
+    Choose an action.
+
+                                                          *:ExampleTools-info*
+`:ExampleTools info [name]`
+    Show the named entry or the current entry when no name is given.
+```
+
+Generate tags with `:helptags` in a temporary copy of the help directory.
+Check that `:help example-tools`, the contents links and the command tags
+open the intended sections. Run the plugin's documentation tests as well.
+
 ## Migrating existing plugins
 
 Migrate one plugin at a time. Keep internal moves separate from public API
