@@ -50,4 +50,31 @@ test.it("result notifications ignore success and cancellation", function(t)
   test.eq("exa…", notify.calls[3][1])
 end)
 
+test.it("derived contexts keep the owner and inspect Lua values without mutating options", function(t)
+  local notify = t:stub(vim, "notify")
+  local root = context.new("demo", { notify = { markdown = false } }):with_keymap_prefix("List")
+  local defaults = { title = "Status" }
+  local child = root:with_notify(defaults)
+  defaults.title = "changed"
+  local opts = { summary = "Two jobs" }
+  local value = { 1, 2 }
+  child:inspect(value, opts)
+  root:inspect(value)
+  child:warn("problem", { title = "Warning" })
+  test.eq("[List] Open", context.keymap_desc(child, "Open"))
+  test.eq({ summary = "Two jobs" }, opts)
+  test.eq("demo: Two jobs", notify.calls[1][1])
+  test.eq(vim.log.levels.INFO, notify.calls[1][2])
+  test.eq({
+    source = "demo",
+    title = "Status",
+    markdown = false,
+    filetype = "lua",
+    body = vim.inspect(value),
+  }, notify.calls[1][3])
+  test.eq("demo: " .. vim.inspect(value), notify.calls[2][1])
+  test.eq("demo", notify.calls[2][3].title)
+  test.eq("Warning", notify.calls[3][3].title)
+end)
+
 test.run()

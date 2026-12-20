@@ -16,6 +16,15 @@ function M.new(owner, opts)
   return setmetatable({ _owner = owner, _notify = opts and vim.deepcopy(opts.notify) }, Context)
 end
 
+---Derive notification defaults while keeping the owner and keymap prefix.
+---@param opts table
+---@return base_tools.Context
+function Context:with_notify(opts)
+  M.check(self, "context.with_notify", type(opts) == "table", "Expected notification options")
+  local defaults = vim.tbl_extend("force", self._notify or {}, vim.deepcopy(opts))
+  return setmetatable(vim.tbl_extend("force", {}, self, { _notify = defaults }), Context)
+end
+
 --- Derive a context with a keymap description prefix and the same diagnostic owner.
 ---@param prefix string Label without a trailing separator.
 ---@return base_tools.Context
@@ -56,6 +65,17 @@ end
 
 function Context:error(message, opts)
   return self:notify(message, vim.log.levels.ERROR, opts)
+end
+
+---Send a Lua inspection with an optional short message for the native notifier.
+---@param value any
+---@param opts? { summary?: string, title?: string, [string]: any }
+function Context:inspect(value, opts)
+  local body = vim.inspect(value)
+  local options = vim.tbl_extend("force", { filetype = "lua" }, opts or {}, { body = body })
+  local summary = options.summary
+  options.summary = nil
+  return self:info(summary or body, options)
 end
 
 ---Report a failed operation. Silent cancellation and success produce no notification.

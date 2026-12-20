@@ -191,6 +191,19 @@ line is too wide, `fallback` supplies a shorter message before clipping.
 These three options are consumed locally. Other options pass through to
 `vim.notify`. Set `compact = false` to disable summarization for one call.
 
+Derive defaults for a feature without changing the parent context. Per-call
+options take precedence. Both contexts retain the same source and keymap prefix.
+
+```lua
+local jobs = context:with_notify({ title = "Background jobs" })
+jobs:warn("Job stopped")
+jobs:inspect(status, { summary = "Job status" })
+```
+
+`context:inspect(value, opts?)` sends an INFO notification with the full
+`vim.inspect(value)` as its Lua body. Without `summary`, the native notifier
+receives the inspection itself, subject to the usual compact settings.
+
 Pass `context` in the optional options table when opening a float or preview,
 attaching a footer, resolving or installing a keymap, or constructing a command
 registry or scrollbar. A lifecycle takes the options table after its module
