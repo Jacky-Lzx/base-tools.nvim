@@ -172,7 +172,24 @@ plugin name as the source and default title. It supplies the unprefixed text
 as `opts.body` for providers that display a separate title. Neovim's native
 notifier still receives the message with the plugin prefix for `:messages`.
 Set `opts.title` or `opts.body` to override the displayed title or body.
-Other notification options and the log level are passed through.
+Use `context:info(message, opts?)`, `context:warn(...)` or `context:error(...)`
+for a fixed level. `context:notify_result(ok, err, level?)` reports only failures
+with an error, defaulting to ERROR. For example, `context:notify_result(save())`
+accepts a function returning `true` or `nil, reason`.
+
+```lua
+local context = require("base_tools.context").new("my-plugin.nvim", {
+  notify = { compact = true, max_width = 80 },
+})
+context:info("Saved " .. path, { fallback = "Saved" })
+```
+
+Per-call options override context defaults. Opt into `compact` for a single-line
+echo that leaves the last screen cell free and keeps the full body for providers.
+`max_width` caps the total display cells including the prefix. If the first
+line is too wide, `fallback` supplies a shorter message before clipping.
+These three options are consumed locally. Other options pass through to
+`vim.notify`. Set `compact = false` to disable summarization for one call.
 
 Pass `context` in the optional options table when opening a float or preview,
 attaching a footer, resolving or installing a keymap, or constructing a command

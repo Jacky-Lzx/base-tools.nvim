@@ -1,6 +1,7 @@
 local M = {}
 
 ---@class base_tools.Context
+---@field private _notify? table
 ---@field private _owner string
 ---@field private _keymap_prefix? string
 local Context = {}
@@ -8,10 +9,11 @@ Context.__index = Context
 
 --- Create an error context shared by the modules a plugin uses.
 ---@param owner string Plugin name shown in diagnostics.
+---@param opts? { notify?: table } Default notification options.
 ---@return base_tools.Context
-function M.new(owner)
+function M.new(owner, opts)
   assert(type(owner) == "string" and owner:find("%S") and not owner:find("%c"), "Expected a plugin name")
-  return setmetatable({ _owner = owner }, Context)
+  return setmetatable({ _owner = owner, _notify = opts and vim.deepcopy(opts.notify) }, Context)
 end
 
 --- Derive a context with a keymap description prefix and the same diagnostic owner.
@@ -41,20 +43,26 @@ end
 ---@param level? integer One of vim.log.levels.
 ---@param opts? table Additional options passed to vim.notify, including title or body overrides.
 function Context:notify(message, level, opts)
-  local owner = self._owner
-  local text = tostring(message)
-  local prefix = owner .. ": "
-  local body = text
-  if vim.startswith(text, prefix) then
-    body = text:sub(#prefix + 1)
-  elseif vim.startswith(text, owner .. " [") then
-    body = text:sub(#owner + 2)
-  else
-    text = prefix .. text
-  end
+  return require("base_tools.notify").send(self._owner, self._notify, message, level, opts)
+end
 
-  local options = vim.tbl_extend("force", { title = owner, body = body }, opts or {}, { source = owner })
-  return vim.notify(text, level, options)
+function Context:info(message, opts)
+  return self:notify(message, vim.log.levels.INFO, opts)
+end
+
+function Context:warn(message, opts)
+  return self:notify(message, vim.log.levels.WARN, opts)
+end
+
+function Context:error(message, opts)
+  return self:notify(message, vim.log.levels.ERROR, opts)
+end
+
+---Report a failed operation. Silent cancellation and success produce no notification.
+function Context:notify_result(ok, err, level)
+  if not ok and err then
+    self:notify(err, level or vim.log.levels.ERROR)
+  end
 end
 
 ---@private
