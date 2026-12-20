@@ -1129,8 +1129,26 @@ Use `t:terminal({width=110, height=30})` for a real PTY. Send literal bytes
 with `:type(text)` and a single terminal key with `:press(key)` (arrows,
 Enter as `<CR>`, Escape, Tab, Backspace, F6 and Ctrl-letter combinations).
 Read the running editor over RPC with `:eval(expr)`, `:command(cmd)`,
-`:lua(code, ...)` or `:screen()`. Functions passed to `:lua` must not capture
-locals. Pass data as arguments instead. Synchronize with `:wait_mode(mode)`,
-`:wait_text(text)` or `:wait(predicate, message)`. Use `:resize(cols, rows)`,
+`:lua(code, ...)` or `:screen()`. Synchronize with
+`:wait_mode(mode)`, `:wait_text(text)` or `:wait(predicate, message)`.
+Use `:resize(cols, rows)`,
 `:close()` and `:restart(opts?)` to exercise terminal and editor lifecycle.
 Options include `cwd`, `env`, `args`, startup Lua `init` and `timeout` in ms.
+
+Both `init` and `:lua` accept Lua source strings or functions. Functions can
+capture [serializable values](#lua-value-transfer). Each call copies its
+captures into the child. Changes stay in the child and globals resolve there.
+Pass explicit arguments to `:lua` as usual. Avoid capturing test contexts,
+terminal handles or C functions.
+
+```lua
+local prefix = "hello"
+local term = t:terminal({
+  init = function() vim.g.greeting = prefix end,
+})
+local suffix = "!"
+local result = term:lua(function(name)
+  return vim.g.greeting .. " " .. name .. suffix
+end, "Neovim")
+test.eq("hello Neovim!", result)
+```
