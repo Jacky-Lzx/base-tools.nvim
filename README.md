@@ -272,6 +272,29 @@ The callback receives the system result, including nonzero exit codes, or `nil, 
 `close()` marks the group cancelled, sends SIGTERM to its running processes, and skips pending completion callbacks.
 It is safe to close a group more than once. Calls to `run()` on a closed group are ignored.
 
+## Lua value transfer
+
+Use `base_tools.serialize` to transfer trusted configuration between instances
+of the same Neovim executable. Send the encoded string over RPC.
+
+```lua
+local serialize = require("base_tools.serialize")
+local prefix = "file:"
+local source = serialize.encode({ label = function(path) return prefix .. path end })
+-- In the receiving instance
+local config = serialize.decode(source)
+assert(config.label("init.lua") == "file:init.lua")
+```
+
+`encode(value)` accepts nil, booleans, numbers, strings, tables and Lua functions.
+It preserves cycles, shared references and shared upvalues within one transfer.
+Only raw table entries are copied. Metatables and custom function environments
+are omitted. Globals resolve in the receiver. C functions, userdata, cdata and
+threads raise errors, including when captured by a closure.
+
+`decode(source)` executes Lua code and raises errors on failure. Use only trusted
+output from `encode`. The bytecode depends on the Lua runtime.
+
 ## Keys
 
 ```lua
