@@ -15,6 +15,20 @@ end)
 
 local base = vim.fn.getcwd()
 
+test.it("includes opt-in suites only by exact selection or syntax check", function()
+  local suites = { "unit", "tui" }
+  local explicit = { "acceptance", "acceptance-tools" }
+  local function selected(args)
+    return bootstrap.selected_suites(suites, explicit, bootstrap.options(args))
+  end
+  test.eq(suites, selected({}))
+  test.eq(suites, selected({ "all" }))
+  test.eq({ "unit", "tui", "acceptance-tools" }, selected({ "unit,acceptance-tools/clean" }))
+  test.eq({ "unit", "tui", "acceptance" }, selected({ "acceptance" }))
+  test.eq({ "unit", "tui", "acceptance", "acceptance-tools" }, selected({ "--check" }))
+  test.eq({ "unit", "tui" }, suites)
+end)
+
 local function run(args, env)
   local cmd = { vim.v.progpath, "-l" }
   local result = vim.system(vim.list_extend(cmd, args), { env = env, text = true }):wait(15000)

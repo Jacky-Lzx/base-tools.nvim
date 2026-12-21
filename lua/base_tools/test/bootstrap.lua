@@ -91,10 +91,28 @@ end
 local name = "base-tools.nvim"
 local entry = "lua/base_tools/test/runner.lua"
 
+-- Keep opt-in suites out of "all", including with older pinned runners.
+function M.selected_suites(suites, explicit, opts)
+  local selected = vim.list_slice(suites)
+  local targets = {}
+  for target in (opts.target or ""):gmatch("[^,]+") do
+    targets[target:match("^[^/]*")] = true
+  end
+  for _, suite in ipairs(explicit) do
+    if opts.check or targets[suite] then
+      table.insert(selected, suite)
+    end
+  end
+  return selected
+end
+
 function M.run(config, args)
   args = args or arg
   local opts = M.options(args)
   config = vim.deepcopy(config or {})
+  if config.explicit_suites then
+    config.suites = M.selected_suites(assert(config.suites), config.explicit_suites, opts)
+  end
   config.root = config.root or vim.fs.dirname(vim.fs.dirname(vim.fn.fnamemodify(arg[0], ":p")))
   config.fixtures = config.fixtures or {}
   config.dependencies = config.dependencies or {}

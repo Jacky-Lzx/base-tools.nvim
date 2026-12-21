@@ -1093,6 +1093,13 @@ a commit. A table may also specify a local `path`. Add fixture names to
 `dependencies` for all files, or to `requires["suite/file"]` for one script.
 Use `optional["suite/file"]` to allow a missing local sibling.
 
+For live services or third-party compatibility tests, set
+`suites = { "unit", "tui" }` and `explicit_suites = { "acceptance" }` in the
+generated bootstrap's configuration. Only an explicit target such as
+`acceptance` or `acceptance/server` runs these files. The `--check` option
+still validates their syntax. Refresh the generated bootstrap when adding
+this option.
+
 Local runs use working copies, including edits, without fetching. The explicit
 `fixtures` command installs absent siblings. `--locked` requires full pins and
 clean matching checkouts. `--remote` fetches HEAD or the requested commit into
