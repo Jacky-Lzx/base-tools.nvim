@@ -4,7 +4,7 @@ Shared utilities for Neovim plugins.
 
 ## Requirements
 
-Neovim **0.12+**.
+Neovim **0.13+**.
 
 ## Installation
 
