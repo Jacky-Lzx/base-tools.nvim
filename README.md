@@ -535,6 +535,7 @@ commands.create_group("Example", {
   actions = {
     { name = "info", run = show_info },
     { name = "export", run = export_file, complete = { "file" } },
+    { name = "install", run = install, nargs = "*", complete = complete_packages },
   },
 }, { bang = true })
 ```
@@ -548,7 +549,8 @@ counts only the arguments after the action name and limits their completion.
 Unknown actions report an Ex error listing the available subcommands.
 Use `on_unknown(args)` to override this behavior.
 
-`complete` supplies a provider for each argument after the action.
+Set `complete` to a function to supply candidates for every argument after the action.
+To use different providers by position, pass a table such as `{ "file", complete_tags }`.
 A string delegates to a native completion type such as `"file"`.
 A list or a function returning a list supplies literal candidates, matched according to `wildoptions`.
 Function providers receive `lead`, `line`, `cursor`, the already completed `args` after the action, and

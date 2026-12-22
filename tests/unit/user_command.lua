@@ -209,6 +209,28 @@ test.it("base-tools command groups dispatch actions and complete by argument pos
   test.eq(0, vim.fn.exists(":" .. name))
 end)
 
+test.it("command groups reuse a completion function across argument positions", function()
+  local name = "BaseToolsSharedCompletion"
+  local requests = {}
+  local cleanup = commands.new().create_group(name, {
+    actions = {
+      {
+        name = "install",
+        nargs = "*",
+        run = function() end,
+        complete = function(ctx)
+          requests[#requests + 1] = { ctx.index, ctx.args, ctx.lead }
+          return { "alpha", "beta", "gamma" }
+        end,
+      },
+    },
+  })
+  test.eq({ "alpha" }, vim.fn.getcompletion(name .. " install al", "cmdline"))
+  test.eq({ "gamma" }, vim.fn.getcompletion(name .. " install alpha beta ga", "cmdline"))
+  test.eq({ { 1, {}, "al" }, { 3, { "alpha", "beta" }, "ga" } }, requests)
+  cleanup()
+end)
+
 test.it("base-tools command groups delegate native path completion in a batch", function()
   local registry = commands.new()
   local folder = vim.fn.tempname()

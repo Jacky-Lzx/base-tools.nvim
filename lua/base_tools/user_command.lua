@@ -77,13 +77,14 @@ end
 ---@field args string[] Completed arguments after the action name.
 ---@field index integer Position of the argument being completed, starting at 1.
 
----@alias base_tools.UserCommandProvider string|string[]|fun(ctx: base_tools.UserCommandContext): string[]
+---@alias base_tools.UserCommandCompleter fun(ctx: base_tools.UserCommandContext): string[]
+---@alias base_tools.UserCommandProvider string|string[]|base_tools.UserCommandCompleter
 
 ---@class base_tools.UserCommandAction
 ---@field name string
 ---@field run fun(args: vim.api.keyset.create_user_command.command_args)
 ---@field nargs? 0|1|"?"|"*"|"+" Number of arguments following the action.
----@field complete? table<integer, base_tools.UserCommandProvider> Providers by argument position.
+---@field complete? base_tools.UserCommandCompleter|table<integer, base_tools.UserCommandProvider> One function for all positions or providers by position.
 ---@field menu? false|base_tools.UserCommandActionMenu|base_tools.UserCommandActionMenu[] Generated menu entries.
 
 ---@class base_tools.UserCommandActionMenu
@@ -255,7 +256,10 @@ function M.group(name, spec, opts)
     )
     check(type(action.run) == "function", "Expected a handler for " .. action.name)
     check(action.nargs == nil or argument_limits[action.nargs], "Invalid nargs for " .. action.name)
-    check(action.complete == nil or type(action.complete) == "table", "Expected completion providers by position")
+    check(
+      action.complete == nil or type(action.complete) == "function" or type(action.complete) == "table",
+      "Expected a completion function or providers by position"
+    )
     check(not actions[action.name], "Duplicate action: " .. action.name)
 
     actions[action.name] = action
@@ -293,7 +297,8 @@ function M.group(name, spec, opts)
     if limits and index > limits[2] then
       return {}
     end
-    local provider = action and action.complete and action.complete[index]
+    local complete = action and action.complete
+    local provider = type(complete) == "function" and complete or (complete and complete[index])
     if not provider then
       return {}
     end
