@@ -33,7 +33,8 @@ function M.clip(text, cells, opts)
   end
 
   local width = vim.fn.strdisplaywidth
-  if width(text) <= cells then
+  local full_width = width(text)
+  if full_width <= cells then
     return text, 0, #text, 0
   end
 
@@ -46,34 +47,47 @@ function M.clip(text, cells, opts)
     marker = width(".") <= cells and "." or ""
   end
 
-  local chars = vim.fn.split(text, [[\zs]])
   local from_start = opts.side == "start"
-  local first, last = 0, 0
+  -- Printable ASCII has one byte per cell. Avoid scanning every prefix of
+  -- long logs and paths. A custom marker can contain tabs or combining marks.
+  if full_width == #text and (marker == "…" or marker == "" or marker == ".") and not text:find("[^ -~]") then
+    local count = math.floor(cells - width(marker))
+    if from_start then
+      return marker .. text:sub(#text - count + 1), #text - count, #text, #marker
+    end
+    return text:sub(1, count) .. marker, 0, count, 0
+  end
 
+  -- strchars(skipcc) and byteidx use the same display-character boundaries.
+  -- Measure the complete candidate so tabs respect the marker's starting column.
+  local total = vim.fn.strchars(text, 1)
+  -- Regex splitting keeps a combining mark with a preceding control character,
+  -- whereas byteidx treats them separately. Preserve the original byte ranges.
+  local offsets
+  if text:find("%c[\128-\255]") then
+    offsets = { [0] = 0 }
+    for i, char in ipairs(vim.fn.split(text, [[\zs]])) do
+      offsets[i] = offsets[i - 1] + #char
+    end
+    total = #offsets
+  end
+  local low, high = 0, total
+  local boundary = from_start and #text or 0
+  while low < high do
+    local count = math.ceil((low + high) / 2)
+    local index = from_start and total - count or count
+    local pos = offsets and offsets[index] or vim.fn.byteidx(text, index)
+    local candidate = from_start and marker .. text:sub(pos + 1) or text:sub(1, pos) .. marker
+    if width(candidate) <= cells then
+      low, boundary = count, pos
+    else
+      high = count - 1
+    end
+  end
   if from_start then
-    first, last = #text, #text
-    for index = #chars, 1, -1 do
-      local next_first = first - #chars[index]
-      if width(marker .. text:sub(next_first + 1)) > cells then
-        break
-      end
-
-      first = next_first
-    end
-
-    return marker .. text:sub(first + 1), first, last, #marker
+    return marker .. text:sub(boundary + 1), boundary, #text, #marker
   end
-
-  for _, char in ipairs(chars) do
-    local next_last = last + #char
-    if width(text:sub(1, next_last) .. marker) > cells then
-      break
-    end
-
-    last = next_last
-  end
-
-  return text:sub(1, last) .. marker, first, last, 0
+  return text:sub(1, boundary) .. marker, 0, boundary, 0
 end
 
 return M

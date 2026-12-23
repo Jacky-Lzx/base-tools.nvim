@@ -22,4 +22,28 @@ test.it("base-tools.text", function()
   vim.o.ambiwidth = "single"
 end)
 
+test.it("clipping preserves display boundaries and byte ranges across budgets", function()
+  local clip = require("base_tools.text").clip
+  for _, value in ipairs({ "abcdef", "a\tbcd", "a\t́bcd", "中文a👩‍💻é🇨🇳z", "✊🏽abc1️⃣" }) do
+    local chars = vim.fn.split(value, [[\zs]])
+    for _, side in ipairs({ "start", "end" }) do
+      for _, marker in ipairs({ "", "…", ">>" }) do
+        for cells = math.max(1, vim.fn.strdisplaywidth(marker)), vim.fn.strdisplaywidth(value) - 1 do
+          local kept = ""
+          for i = 1, #chars do
+            local next_text = side == "start" and chars[#chars - i + 1] .. kept or kept .. chars[i]
+            if vim.fn.strdisplaywidth(side == "start" and marker .. next_text or next_text .. marker) > cells then
+              break
+            end
+            kept = next_text
+          end
+          local expected = side == "start" and { marker .. kept, #value - #kept, #value, #marker }
+            or { kept .. marker, 0, #kept, 0 }
+          test.eq(expected, { clip(value, cells, { side = side, ellipsis = marker }) })
+        end
+      end
+    end
+  end
+end)
+
 test.run()
