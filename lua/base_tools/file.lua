@@ -264,15 +264,64 @@ function M.read_json(path)
   return value
 end
 
+---@class base_tools.JsonWriteOptions
+---@field mode? integer File permissions, default 0600 before umask.
+---@field indent? integer Spaces per level. Zero or omitted keeps compact output.
+---@field sort_keys? boolean Sort object keys recursively.
+---@field trailing_newline? boolean Append one LF.
+
+local function format_json(value, step, sort_keys, prefix)
+  if type(value) ~= "table" or next(value) == nil then
+    return vim.json.encode(value)
+  end
+  local list = vim.islist(value)
+  local open, close = list and "[" or "{", list and "]" or "}"
+  local newline = step == "" and "" or "\n"
+  local child = prefix .. step
+  local parts = {}
+  if list then
+    for i, item in ipairs(value) do
+      parts[i] = child .. format_json(item, step, sort_keys, child)
+    end
+  else
+    local keys = vim.tbl_keys(value)
+    if sort_keys then
+      table.sort(keys)
+    end
+    local colon = step == "" and ":" or ": "
+    for i, key in ipairs(keys) do
+      parts[i] = child .. vim.json.encode(key) .. colon .. format_json(value[key], step, sort_keys, child)
+    end
+  end
+  return open .. newline .. table.concat(parts, "," .. newline) .. newline .. prefix .. close
+end
+
+---@param opts base_tools.JsonWriteOptions
+local function encode_json(value, opts)
+  local indent = opts.indent
+  assert(
+    indent == nil or (type(indent) == "number" and indent >= 0 and indent % 1 == 0),
+    "expected a nonnegative integer indent"
+  )
+  assert(opts.sort_keys == nil or type(opts.sort_keys) == "boolean", "expected boolean sort_keys")
+  assert(opts.trailing_newline == nil or type(opts.trailing_newline) == "boolean", "expected boolean trailing_newline")
+  local data = vim.json.encode(value)
+  if (indent or 0) > 0 or opts.sort_keys then
+    -- Let the native codec decide how to represent sparse arrays, mixed keys and nulls.
+    data = format_json(vim.json.decode(data), string.rep(" ", indent or 0), opts.sort_keys, "")
+  end
+  return opts.trailing_newline and data .. "\n" or data
+end
+
 ---Encode before touching the destination.
 ---@param path string
 ---@param value any
----@param opts? { mode?: integer }
+---@param opts? base_tools.JsonWriteOptions
 ---@return true? written
 ---@return string? error
 ---@return string? code
 function M.write_json_atomic(path, value, opts)
-  local ok, data = pcall(vim.json.encode, value)
+  local ok, data = pcall(encode_json, value, opts or {})
   if not ok then
     return nil, tostring(data)
   end

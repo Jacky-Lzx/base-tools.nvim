@@ -855,9 +855,24 @@ Use it for files small enough to read on the editor thread.
 
 `base_tools.file.read_json(path)` decodes a complete file and returns the value
 or `nil, error`. JSON false and null decode to `false` and `vim.NIL`.
-`base_tools.file.write_json_atomic(path, value, opts)` encodes before calling
-`write_atomic` with the same options and results. Encoding errors return
-`nil, error` and leave the destination untouched.
+`base_tools.file.write_json_atomic(path, value, opts)` uses compact
+`vim.json.encode` output by default, with no final newline. It accepts the
+same `mode` and returns the same results as `write_atomic`. Encoding or
+formatting errors return `nil, error` and leave the destination untouched.
+
+For reproducible, human-readable files, the formatting options can be used
+independently. `indent` is a nonnegative number of spaces per level (zero
+keeps output compact). `sort_keys` sorts object keys recursively and preserves
+array order. `trailing_newline` adds a single LF.
+
+```lua
+local file = require("base_tools.file")
+assert(file.write_json_atomic(path, value, {
+  indent = 2,
+  sort_keys = true,
+  trailing_newline = true,
+}))
+```
 
 `base_tools.file.temporary_path(directory, ".vim")` generates a candidate
 path. Reserve it with `write_exclusive`. In a private directory, call

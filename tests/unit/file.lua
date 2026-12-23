@@ -264,6 +264,29 @@ test.it("base-tools.file handles JSON values and preserves files on encoding fai
   vim.fn.delete(path)
 end)
 
+test.it("JSON formatting options are independent and preserve native values", function(t)
+  local path = t:tempdir() .. "/data.json"
+  local value = { z = { 3, 1, 2 }, a = { z = vim.NIL, a = false } }
+  local function write(data, opts)
+    assert(file.write_json_atomic(path, data, opts))
+    test.eq(vim.json.decode(vim.json.encode(data)), file.read_json(path))
+    return (file.read_all(path))
+  end
+  test.eq(vim.json.encode(value), write(value))
+  test.eq("false\n", write(false, { trailing_newline = true }))
+  test.eq("[\n    2,\n    1\n]", write({ 2, 1 }, { indent = 4 }))
+  test.eq('{"a":{"a":false,"z":null},"z":[3,1,2]}', write(value, { indent = 0, sort_keys = true }))
+  local opts = { indent = 2, sort_keys = true, trailing_newline = true }
+  test.eq('{\n  "a": [\n    3,\n    1\n  ],\n  "z": {}\n}\n', write({ z = vim.empty_dict(), a = { 3, 1 } }, opts))
+  write({ ['a"\\'] = "中文\n", empty = {}, sparse = { [3] = "x" }, mixed = { [2] = true, x = vim.NIL } }, opts)
+  local before = file.read_all(path)
+  for _, invalid in ipairs({ { indent = -1 }, { indent = 1.5 }, { sort_keys = 1 }, { trailing_newline = "yes" } }) do
+    local ok, err = file.write_json_atomic(path, value, invalid)
+    assert(not ok and err)
+    test.eq(before, file.read_all(path))
+  end
+end)
+
 test.it("base-tools.file limits stale cleanup to selected temporary files", function()
   local root = vim.fn.tempname()
   vim.fn.mkdir(root, "p")
