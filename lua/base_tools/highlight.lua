@@ -7,7 +7,7 @@ local M = {}
 --- Missing groups and link cycles return an empty definition.
 ---@param name string
 ---@param opts? { context?: base_tools.Context }
----@return vim.api.keyset.hl_info
+---@return vim.api.keyset.get_hl_info
 function M.resolve(name, opts)
   local context = opts and opts.context
   local seen = {}
