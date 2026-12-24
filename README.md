@@ -619,6 +619,18 @@ The returned zero-based byte range `[first, last)` identifies the retained
 source text. `offset` is the byte column where that text starts in the output.
 For an unchanged string the range is `[0, #value)` and the offset is zero.
 
+- `chars(value)` iterates Neovim display characters in bounded batches.
+- `clean(value, opts?)` strips ASCII controls, preserving tabs and newlines
+  unless `tab` and `newline` replacements are supplied.
+- `width_key()` tracks display width settings for layout caches.
+- `max_width(value, maximum?)` measures the widest line of a string or chunk list,
+  capped at the optional cell budget.
+- `wrap(value, width, { limit = n })` returns up to n lines. Omit the options
+  for all lines. Explicit line breaks preserve blank lines. Characters wider
+  than the line become `?`. Nonpositive widths or limits return no lines.
+- `wrap_chunks(chunks, width, opts?)` returns lines of `{ text, highlight, style }`
+  chunks. Keep display characters together when splitting input into chunks.
+
 ## Text tables
 
 ```lua

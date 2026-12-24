@@ -46,4 +46,39 @@ test.it("clipping preserves display boundaries and byte ranges across budgets", 
   end
 end)
 
+test.it("display text and styled wrapping", function()
+  local t = require("base_tools.text")
+  local eq = test.eq
+  eq({ "a\t\n" }, { t.clean("a\0\t\r\n\127") })
+  eq("a% b", t.clean("a\t\nb", { tab = "%", newline = " " }))
+  local key = t.width_key()
+  local ts = vim.bo.tabstop
+  vim.bo.tabstop = ts + 1
+  assert(key ~= t.width_key())
+  vim.bo.tabstop = ts
+  eq(4, t.max_width("a\n中文"))
+  eq(3, t.max_width({ { "中" }, { "文" } }, 3))
+  eq(ts, t.max_width({ { "a" }, { "\t\nb" } }))
+  eq(0, t.max_width("abc", 0))
+  eq({ "ab", "中", "", "" }, t.wrap("ab中\n\n", 2))
+  eq({ "?", "a" }, t.wrap("中ab", 1, { limit = 2 }))
+  eq({}, t.wrap("x", 0))
+  local style = {}
+  local chunks = { { "a", "A", style }, { "bc", "A", style }, { "d", "B" } }
+  local lines = t.wrap_chunks(chunks, 2)
+  eq({ { { "ab", "A", style } }, { { "c", "A", style }, { "d", "B" } } }, lines)
+  assert(lines[2][1][3] == style and chunks[1][1] == "a")
+  for _, suffix in ipairs({ "é", "👨‍👩‍👧‍👦", "🇬🇧🇫🇷", "👍🏽", "e" .. string.rep(
+    "́",
+    1200
+  ) }) do
+    local value = string.rep("a", 1023) .. suffix .. "\nend"
+    local chars = {}
+    for char in t.chars(value) do
+      chars[#chars + 1] = char
+    end
+    eq(vim.fn.split(value, [[\zs]]), chars)
+  end
+end)
+
 test.run()
