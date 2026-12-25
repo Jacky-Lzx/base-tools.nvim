@@ -274,6 +274,31 @@ The callback runs on Neovim's main loop, including when the delay is zero.
 `close()` cancels the callback and releases the timer.
 Create a new timer to schedule work after closing it.
 
+## Scheduling coalesced work
+
+```lua
+local refresh = require("base_tools.scheduler").new({
+  interval = 33,
+  callback = function()
+    render()
+    return next_delay_ms()
+  end,
+})
+refresh:request()
+```
+
+The first request queues an asynchronous main-loop call. Repeated requests
+share one call. Requests during a call queue one follow-up without recursion.
+The optional `interval` (default 0 ms) limits requests relative to the start
+of the last call. An optional `context` is forwarded to the timer.
+
+Return a finite non-negative delay in milliseconds to wake again independently
+of the interval, or nil to sleep until requested. A request supersedes this
+automatic wake. Zero still runs asynchronously. `refresh:cancel()` drops
+pending work, including the running call's returned delay, and retains the
+last start time. `refresh:close()` releases the timer and ignores future requests.
+
+
 ## Process checks
 
 `base_tools.process.is_alive(pid)` probes a positive PID with signal zero.
