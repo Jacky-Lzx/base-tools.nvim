@@ -655,6 +655,10 @@ For an unchanged string the range is `[0, #value)` and the offset is zero.
 - `wrap(value, width, { limit = n })` returns up to n lines. Omit the options
   for all lines. Explicit line breaks preserve blank lines. Characters wider
   than the line become `?`. Nonpositive widths or limits return no lines.
+- `chunks_text(chunks)` concatenates the text, preserving newlines.
+- `clip_chunks(chunks, width, opts?)` fits styled chunks onto one line using
+  the same character handling as `wrap_chunks`. Overflow or a newline adds
+  an ellipsis with the optional `opts.ellipsis_hl` highlight.
 - `wrap_chunks(chunks, width, opts?)` returns lines of `{ text, highlight, style }`
   chunks. Keep display characters together when splitting input into chunks.
 

@@ -68,6 +68,17 @@ end
 
 ---@alias base_tools.TextChunk {[1]:string, [2]?:any, [3]?:any}
 
+--- Concatenate visible text without highlights or styles.
+---@param chunks base_tools.TextChunk[]
+---@return string
+function M.chunks_text(chunks)
+  local parts = {}
+  for i, chunk in ipairs(chunks) do
+    parts[i] = chunk[1]
+  end
+  return table.concat(parts)
+end
+
 --- Measure the widest logical line, ignoring chunk styles.
 ---@param value string|base_tools.TextChunk[]
 ---@param maximum? integer
@@ -152,6 +163,32 @@ function M.wrap_chunks(chunks, width, opts)
   end
   flush()
   return lines
+end
+
+--- Fit styled text on one line, marking overflow or a newline with an ellipsis.
+---@param chunks base_tools.TextChunk[]
+---@param width integer
+---@param opts? {ellipsis_hl?:any}
+---@return base_tools.TextChunk[]
+function M.clip_chunks(chunks, width, opts)
+  if width <= 0 then
+    return {}
+  end
+  local lines = M.wrap_chunks(chunks, width, { limit = 2 })
+  if #lines == 1 then
+    return lines[1]
+  end
+  local marker = vim.fn.strdisplaywidth("…") <= width and "…" or "."
+  local remaining = width - vim.fn.strdisplaywidth(marker)
+  local result = remaining > 0 and M.wrap_chunks(lines[1], remaining, { limit = 1 })[1] or {}
+  local hl = opts and opts.ellipsis_hl
+  local last = result[#result]
+  if last and last[2] == hl and last[3] == nil then
+    last[1] = last[1] .. marker
+  else
+    result[#result + 1] = { marker, hl }
+  end
+  return result
 end
 
 ---@param value string

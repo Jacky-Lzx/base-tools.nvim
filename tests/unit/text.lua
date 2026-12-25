@@ -81,4 +81,21 @@ test.it("display text and styled wrapping", function()
   end
 end)
 
+test.it("styled clipping preserves metadata and leaves input intact", function()
+  local text = require("base_tools.text")
+  local style = {}
+  local chunks = { { "中", "A", style }, { "abc", "B" } }
+  local clipped = text.clip_chunks(chunks, 4, { ellipsis_hl = "Meta" })
+  test.eq({ { "中", "A", style }, { "a", "B" }, { "…", "Meta" } }, clipped)
+  assert(clipped[1][3] == style)
+  test.eq("中abc", text.chunks_text(chunks))
+  test.eq(chunks, text.clip_chunks(chunks, 5))
+  test.eq({}, text.clip_chunks(chunks, 0))
+  test.eq({}, text.clip_chunks({}, 4))
+  test.eq({ { "a…" } }, text.clip_chunks({ { "a\nb" } }, 4))
+  vim.o.ambiwidth = "double"
+  test.eq({ { "." } }, text.clip_chunks(chunks, 1))
+  vim.o.ambiwidth = "single"
+end)
+
 test.run()
