@@ -713,6 +713,22 @@ An optional `name` sets the buffer name before applying the supplied options.
 Pass a string or a function that receives the new buffer ID and returns the name.
 If naming or setting options fails, the function deletes the new buffer.
 
+## Incremental rendering
+
+```lua
+local renderer = require("base_tools.renderer").new({
+  buf = buf, namespace = vim.api.nvim_create_namespace("example"), modifiable = false,
+})
+renderer:render({ "中", "ready" }, { { { 0, 3, "Title", 110 } } })
+```
+
+Use a dedicated buffer and namespace. Each row holds zero-based byte spans
+`{ start, exclusive_end, highlight, priority_or_extmark_options }`. Omit the
+fourth field for default options. Resolve application metadata before rendering.
+Treat frames as immutable. Changed lines and highlights update independently.
+External text edits trigger a full redraw. Call `renderer:invalidate()` after
+clearing marks externally. By default the previous modifiable setting is restored.
+
 ## Window footers
 
 ```lua
