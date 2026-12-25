@@ -1088,6 +1088,23 @@ the presentation of existing contents, and `view:set_format(false)` restores the
 the document decorations.
 `view:markdown_rows()` returns the hidden delimiter rows and all fenced rows as 1-based sets for custom navigation.
 
+For short strings, `base_tools.markdown.inline` works without a buffer or Tree-sitter.
+
+```lua
+local inline = require("base_tools.markdown.inline")
+local chunks, spans = inline.parse("Read [**docs**](url) or `help`", {
+  base = "Normal",
+  groups = { code = "@markup.raw", link = "@markup.link.label", conceal = "Conceal" },
+  source = true,
+})
+```
+
+Chunks contain visible text, a highlight group and an optional style string
+formed from `Bold`, `Italic` and `Strike` in that order. With `source = true`,
+spans describe the original text using zero-based `row` and byte offsets
+`[col, finish)`, plus `hl`, optional `style` and `conceal`. Otherwise spans
+are nil. Fenced blocks stay literal. Use `enabled = false` for plain text.
+
 Call `require("base_tools.markdown").conceal_fences(buf, ns)` to hide whole Markdown fence rows using extmarks in
 a caller-owned namespace.
 The original text remains available to parsers and for copying.
