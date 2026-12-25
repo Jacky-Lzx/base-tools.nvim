@@ -84,4 +84,59 @@ test.it("cancel, reuse, replace a wake and close with queued work", function()
   test.eq(2, count)
 end)
 
+test.it("delayed requests merge at the earliest allowed deadline", function()
+  local task, times = nil, {}
+  task = scheduler.new({
+    interval = 30,
+    callback = function()
+      times[#times + 1] = vim.uv.hrtime()
+      if #times == 1 then
+        task:request(5000)
+        task:request(1)
+        task:request(5000)
+      elseif #times == 2 then
+        task:request(45)
+        return 1
+      end
+    end,
+  })
+  for _, invalid in ipairs({ -1, math.huge, 0 / 0, false, "1" }) do
+    assert(not pcall(task.request, task, invalid))
+  end
+  local start = vim.uv.hrtime()
+  task:request(5000)
+  task:request(10)
+  task:request(5000)
+  wait(function()
+    return #times >= 3
+  end)
+  assert(times[1] - start >= 10e6)
+  assert(times[2] - times[1] >= 30e6)
+  assert(times[3] - times[2] >= 45e6)
+  task:close()
+end)
+
+test.it("cancel a delay and advance a new one to the next loop", function()
+  local calls = 0
+  local task = scheduler.new({
+    callback = function()
+      calls = calls + 1
+    end,
+  })
+  task:request(5)
+  task:cancel()
+  vim.wait(20)
+  test.eq(0, calls)
+  task:request(5000)
+  task:request()
+  test.eq(0, calls)
+  wait(function()
+    return calls == 1
+  end)
+  task:request(5)
+  task:close()
+  vim.wait(20)
+  test.eq(1, calls)
+end)
+
 test.run()

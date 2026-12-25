@@ -10,7 +10,7 @@ local function check_delay(ms)
 end
 
 ---@class base_tools.Scheduler
----@field request fun(self: base_tools.Scheduler) Queue a rate-limited call on the main loop.
+---@field request fun(self: base_tools.Scheduler, delay_ms?: number) Queue a rate-limited call on the main loop.
 ---@field cancel fun(self: base_tools.Scheduler) Drop pending work without interrupting a running callback.
 ---@field close fun(self: base_tools.Scheduler) Permanently stop scheduling and release the timer.
 
@@ -25,7 +25,7 @@ function M.new(opts)
   check_delay(interval)
   local timer = Timer.new({ context = opts.context })
   local self = {}
-  local closed, running, dirty, cancelled = false, false, false, false
+  local closed, running, requested_at, cancelled = false, false, nil, false
   local last, due = -math.huge, nil
   local wake
 
@@ -41,34 +41,43 @@ function M.new(opts)
       return
     end
     due, last = nil, now()
-    running, dirty, cancelled = true, false, false
+    running, requested_at, cancelled = true, nil, false
     local ok, delay = xpcall(callback, debug.traceback)
     running = false
     if not ok then
-      dirty = false
+      requested_at = nil
       error(delay)
     end
-    if dirty then
-      arm(last + interval)
+    if requested_at then
+      arm(requested_at)
     elseif not cancelled and delay ~= nil then
       check_delay(delay)
       arm(now() + delay)
     end
   end
 
-  function self:request()
-    if closed or dirty then
+  function self:request(delay_ms)
+    if closed then
       return
     end
-    dirty = true
+    if delay_ms == nil then
+      delay_ms = 0
+    end
+    check_delay(delay_ms)
+    local at = math.max(last + interval, now() + delay_ms)
+    -- External requests replace an automatic wake, but never postpone one another.
+    if requested_at and requested_at <= at then
+      return
+    end
+    requested_at = at
     if not running then
-      arm(last + interval)
+      arm(at)
     end
   end
 
   function self:cancel()
     timer:cancel()
-    dirty, cancelled, due = false, true, nil
+    requested_at, cancelled, due = nil, true, nil
   end
 
   function self:close()

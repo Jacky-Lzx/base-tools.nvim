@@ -287,8 +287,10 @@ local refresh = require("base_tools.scheduler").new({
 refresh:request()
 ```
 
-The first request queues an asynchronous main-loop call. Repeated requests
-share one call. Requests during a call queue one follow-up without recursion.
+`refresh:request(delay_ms)` queues a main-loop call after an optional finite,
+non-negative delay (default 0 ms). Repeated requests share the earliest
+deadline allowed by the interval, so a later request can advance a call but
+cannot postpone it. Requests during a call queue one follow-up without recursion.
 The optional `interval` (default 0 ms) limits requests relative to the start
 of the last call. An optional `context` is forwarded to the timer.
 
