@@ -79,6 +79,32 @@ function M.chunks_text(chunks)
   return table.concat(parts)
 end
 
+--- Flatten a single line into text and zero-based, end-exclusive byte spans.
+--- Preserve the highlight and optional metadata without interpreting them.
+---@param chunks base_tools.TextChunk[]
+---@param opts? {padding?:integer,width?:integer}
+---@return string line
+---@return table[] spans
+function M.flatten_chunks(chunks, opts)
+  local prefix = string.rep(" ", opts and opts.padding or 0)
+  local parts, spans, col = { prefix }, {}, #prefix
+  for _, chunk in ipairs(chunks) do
+    local value = chunk[1]
+    if value ~= "" then
+      parts[#parts + 1] = value
+      if chunk[2] or chunk[3] then
+        spans[#spans + 1] = { col, col + #value, chunk[2], chunk[3] }
+      end
+      col = col + #value
+    end
+  end
+  local line = table.concat(parts)
+  if opts and opts.width then
+    line = line .. string.rep(" ", math.max(0, opts.width - vim.fn.strdisplaywidth(line)))
+  end
+  return line, spans
+end
+
 --- Measure the widest logical line, ignoring chunk styles.
 ---@param value string|base_tools.TextChunk[]
 ---@param maximum? integer

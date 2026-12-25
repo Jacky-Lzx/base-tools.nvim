@@ -655,6 +655,10 @@ For an unchanged string the range is `[0, #value)` and the offset is zero.
 - `wrap(value, width, { limit = n })` returns up to n lines. Omit the options
   for all lines. Explicit line breaks preserve blank lines. Characters wider
   than the line become `?`. Nonpositive widths or limits return no lines.
+- `flatten_chunks(chunks, opts)` returns one line and spans of the form
+  `{ start_byte, end_byte, highlight, metadata }` with zero-based exclusive ends.
+  Empty and unstyled chunks produce no spans. Optional `padding` adds leading
+  spaces and `width` pads to a minimum display width without clipping.
 - `chunks_text(chunks)` concatenates the text, preserving newlines.
 - `clip_chunks(chunks, width, opts?)` fits styled chunks onto one line using
   the same character handling as `wrap_chunks`. Overflow or a newline adds

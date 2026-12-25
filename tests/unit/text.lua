@@ -98,4 +98,16 @@ test.it("styled clipping preserves metadata and leaves input intact", function()
   vim.o.ambiwidth = "single"
 end)
 
+test.it("flatten chunks measures padding in cells and spans in bytes", function()
+  local flatten = require("base_tools.text").flatten_chunks
+  local line, spans = flatten(
+    { { "中", "Title", "Bold" }, { "", "Empty" }, { " " }, { "é", "Body" } },
+    { padding = 1, width = 7 }
+  )
+  test.eq(" 中 é  ", line)
+  test.eq({ { 1, 4, "Title", "Bold" }, { 5, 8, "Body" } }, spans)
+  test.eq({ "", {} }, { flatten({}) })
+  test.eq("abc", (flatten({ { "abc" } }, { width = 1 })))
+end)
+
 test.run()
