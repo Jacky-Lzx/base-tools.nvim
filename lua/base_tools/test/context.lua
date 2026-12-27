@@ -148,4 +148,8 @@ function Context:terminal(opts)
   return require("base_tools.test.terminal").new(self, opts)
 end
 
+function Context:ui(opts)
+  return require("base_tools.test.ui").new(self, opts or {})
+end
+
 return Context

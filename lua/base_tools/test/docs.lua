@@ -60,6 +60,9 @@ local function help(root, prefix, temp)
   for _, suffix in ipairs({ "", "-quickstart", "-commands", "-options", "-api", "-lifecycle", "-troubleshooting" }) do
     local tag = prefix .. suffix
     assert(tags[tag], "Missing help entry " .. tag)
+  end
+  for _, line in ipairs(vim.fn.readfile(doc .. "/tags")) do
+    local tag = assert(line:match("^%S+"))
     vim.cmd.help(tag)
     assert(
       vim.bo.buftype == "help"

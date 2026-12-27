@@ -1,5 +1,5 @@
 -- Input goes through the PTY. RPC inspects the same running TUI.
-local serialize = require("base_tools.serialize")
+local script = require("base_tools.test.script")
 local Terminal = {}
 Terminal.__index = Terminal
 local keys = {
@@ -13,16 +13,6 @@ local keys = {
   Right = "\27[C",
   F6 = "\27[17~",
 }
-
-local function script(code)
-  if type(code) == "string" then
-    return code
-  end
-  -- The child may have no plugins on its runtimepath. Run the self-contained
-  -- chunk to restore the callback, then forward the RPC arguments to it.
-  local encoded = vim.base64.encode(serialize.encode(code))
-  return ("local callback = assert(loadstring(vim.base64.decode(%q)))() return callback(...)"):format(encoded)
-end
 
 function Terminal:lua(code, ...)
   return vim.rpcrequest(self.channel, "nvim_exec_lua", script(code), { ... })

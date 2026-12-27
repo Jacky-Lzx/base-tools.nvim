@@ -1287,6 +1287,23 @@ callbacks in reverse order even on failure or skip.
 
 ### Terminal tests
 
+Use `t:ui({width=110, height=30, timeout=5000})` to attach an RGB line grid
+to a clean embedded Neovim with the test runtime paths. Optional `cwd` and
+`env` configure the child. The context closes it automatically.
+Send key notation with `:input("ihello<Esc>")`, resize with `:resize(width, height)`
+and run Lua strings or callbacks with `:lua(code, ...)`. Use `:request(method, ...)`
+for other RPC calls and `:wait_notification(name)` for child RPC notifications.
+Grid updates are asynchronous. Use `:wait_text(text)` or `:wait(predicate, message?)`
+before inspecting `:screen()` or `:cell(row, col)` (one-based display coordinates,
+returning text, foreground and background). For example:
+
+```lua
+local ui = t:ui()
+ui:lua("vim.api.nvim_set_hl(0, 'Title', {fg=0x12ab34}); vim.api.nvim_echo({{'Hello','Title'}},false,{})")
+ui:wait_text("Hello")
+ui:assert_text_color("Hello", { foreground = 0x12ab34 })
+```
+
 Use `t:terminal({width=110, height=30})` for a real PTY. Send literal bytes
 with `:type(text)` and a single terminal key with `:press(key)` (arrows,
 Enter as `<CR>`, Escape, Tab, Backspace, F6 and Ctrl-letter combinations).
