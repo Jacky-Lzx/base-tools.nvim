@@ -694,6 +694,24 @@ When those widths still exceed the budget, low-priority columns are hidden
 and the remaining columns can regain width. The last visible column may
 shrink below its minimum. `truncate = "start"` keeps the suffix of a value.
 
+### Highlighted tables
+
+`render_chunks(opts)` accepts the same scalar cells as `render` and also accepts
+one `{ text, highlight }` pair per cell or header. A string or highlighted
+`separator` replaces the numeric gap. Its display width counts toward the budget.
+The second return value contains renderer-ready byte spans for each line,
+including the header if present. Padding stays unstyled.
+
+```lua
+local lines, spans = require("base_tools.table").render_chunks({
+  width = 32,
+  separator = { " │ ", "Comment" },
+  columns = { { key = "client" }, { key = "status" } },
+  rows = { { client = "lua_ls", status = { "Attached", "DiagnosticOk" } } },
+})
+renderer:render(lines, spans)
+```
+
 ## Scratch buffers
 
 ```lua

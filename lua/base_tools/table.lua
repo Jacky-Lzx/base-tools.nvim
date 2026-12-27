@@ -1,4 +1,4 @@
-local clip = require("base_tools.text").clip
+local text = require("base_tools.text")
 local display_width = vim.fn.strdisplaywidth
 local M = {}
 
@@ -76,37 +76,75 @@ local function fit(columns, limit, gap)
   end
 end
 
-local function render_row(values, columns, gap)
+-- Accept one styled chunk per cell so clipping from either end keeps its group.
+local function value(raw, styled)
+  if styled and type(raw) == "table" then
+    vim.validate("cell text", raw[1], "string")
+    vim.validate("cell highlight", raw[2], "string", true)
+    return cell(raw[1]), raw[2]
+  end
+  return cell(raw)
+end
+
+local function render_row(values, columns, gap, groups)
   local parts = {}
   for i, column in ipairs(columns) do
     if column.width > 0 then
-      local text = clip(values[i], column.width, column.clip_options)
-      parts[#parts + 1] = text .. string.rep(" ", column.width - display_width(text))
+      local clipped = text.clip(values[i], column.width, column.clip_options)
+      local pad = string.rep(" ", column.width - display_width(clipped))
+      if groups then
+        if #parts > 0 then
+          parts[#parts + 1] = gap
+        end
+        parts[#parts + 1] = { clipped, groups[i] }
+        parts[#parts + 1] = { pad }
+      else
+        parts[#parts + 1] = clipped .. pad
+      end
     end
   end
-  return (table.concat(parts, gap):gsub(" +$", ""))
+  if not groups then
+    return (table.concat(parts, gap):gsub(" +$", ""))
+  end
+  local line, spans = text.flatten_chunks(parts)
+  line = line:gsub(" +$", "")
+  for i = #spans, 1, -1 do
+    local span = spans[i]
+    if span[1] < #line then
+      span[2] = math.min(span[2], #line)
+      break
+    end
+    spans[i] = nil
+  end
+  return line, spans
 end
 
----Format a table of single-line cells within a display width. Missing cells are empty.
----When only one column fits, the highest-priority column may narrow below its minimum.
----@param opts base_tools.TableOptions
----@return string[] lines
-function M.render(opts)
+local function render(opts, styled)
   vim.validate("opts", opts, "table")
   assert(integer(opts.width, 0), "table width must be a nonnegative integer")
   local gap = opts.gap == nil and 2 or opts.gap
   assert(integer(gap, 0), "table gap must be a nonnegative integer")
+  local separator
+  if styled and opts.separator ~= nil then
+    assert(type(opts.separator) == "string" or type(opts.separator) == "table", "invalid table separator")
+    separator = { value(opts.separator, true) }
+    gap = display_width(separator[1])
+  end
   assert(vim.islist(opts.columns), "table columns must be a list")
   assert(vim.islist(opts.rows), "table rows must be a list")
   if opts.width == 0 or #opts.columns == 0 then
-    return {}
+    return {}, {}
   end
 
   local columns, headers, rows = {}, {}, {}
+  local styles = styled and {} or nil
+  local header_groups = styled and {} or nil
   for i, spec in ipairs(opts.columns) do
     vim.validate("column", spec, "table")
     assert(type(spec.key) == "string" or integer(spec.key, 1), "table column key must be a string or positive integer")
-    vim.validate("header", spec.header, "string", true)
+    if not styled or type(spec.header) ~= "table" then
+      vim.validate("header", spec.header, "string", true)
+    end
     assert(spec.min_width == nil or integer(spec.min_width, 1), "table column min_width must be a positive integer")
     local priority = spec.priority == nil and 0 or spec.priority
     assert(type(priority) == "number" and math.abs(priority) < math.huge, "table column priority must be finite")
@@ -114,7 +152,11 @@ function M.render(opts)
       spec.truncate == nil or spec.truncate == "start" or spec.truncate == "end",
       "table column truncate must be 'start' or 'end'"
     )
-    headers[i] = cell(spec.header)
+    local label, group = value(spec.header, styled)
+    headers[i] = label
+    if header_groups then
+      header_groups[i] = group
+    end
     local natural = display_width(headers[i])
     columns[i] = {
       index = i,
@@ -128,8 +170,14 @@ function M.render(opts)
   for i, row in ipairs(opts.rows) do
     vim.validate("row", row, "table")
     local values = {}
+    if styles then
+      styles[i] = {}
+    end
     for j, column in ipairs(columns) do
-      local text = cell(row[column.key])
+      local text, group = value(row[column.key], styled)
+      if styles then
+        styles[i][j] = group
+      end
       values[j] = text
       column.natural = math.max(column.natural, display_width(text))
     end
@@ -137,16 +185,38 @@ function M.render(opts)
   end
 
   fit(columns, opts.width, gap)
-  local separator = string.rep(" ", math.min(gap, opts.width))
-  local lines = {}
-  local header = render_row(headers, columns, separator)
+  local spaces = string.rep(" ", math.min(gap, opts.width))
+  local between = separator or (styled and { spaces } or spaces)
+  local lines, spans = {}, {}
+  -- Decide header visibility with whitespace gaps, ignoring decorative separators.
+  local header = render_row(headers, columns, spaces)
   if header ~= "" then
-    lines[1] = header
+    if styled then
+      lines[1], spans[1] = render_row(headers, columns, between, header_groups)
+    else
+      lines[1] = header
+    end
   end
-  for _, row in ipairs(rows) do
-    lines[#lines + 1] = render_row(row, columns, separator)
+  for i, values in ipairs(rows) do
+    local row = #lines + 1
+    lines[row], spans[row] = render_row(values, columns, between, styles and styles[i])
   end
-  return lines
+  return lines, spans
+end
+
+--- Format single-line scalar cells within a display width.
+---@param opts base_tools.TableOptions
+---@return string[] lines
+function M.render(opts)
+  return (render(opts, false))
+end
+
+--- Styled cells and headers accept {text, highlight}. A separator replaces the gap.
+---@param opts {width:integer,columns:table[],rows:table[],gap?:integer,separator?:string|table}
+---@return string[] lines
+---@return table[] spans Per-row byte ranges for base_tools.renderer.
+function M.render_chunks(opts)
+  return render(opts, true)
 end
 
 return M

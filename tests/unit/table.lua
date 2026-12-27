@@ -78,4 +78,52 @@ test.it("base-tools.table handles empty and invalid inputs", function()
   end
 end)
 
+test.it("styled tables preserve byte positions for identical labels and multibyte separators", function()
+  local render_chunks = require("base_tools.table").render_chunks
+  local opts = {
+    width = 40,
+    separator = { " │ ", "Comment" },
+    columns = { { key = "name", header = { "Client", "Title" } }, { key = "state", header = "Status" } },
+    rows = { { name = "中Attached", state = { "Attached", "DiagnosticOk" } } },
+  }
+  local original = vim.deepcopy(opts)
+  local lines, spans = render_chunks(opts)
+  eq({ "Client     │ Status", "中Attached │ Attached" }, lines)
+  eq({ 0, 6, "Title" }, spans[1][1])
+  eq({ { 11, 16, "Comment" }, { 16, 24, "DiagnosticOk" } }, spans[2])
+  eq(original, opts)
+  local buf = vim.api.nvim_create_buf(false, true)
+  local ns = vim.api.nvim_create_namespace("base-table-test")
+  require("base_tools.renderer").new({ buf = buf, namespace = ns }):render(lines, spans)
+  local marks = vim.api.nvim_buf_get_extmarks(buf, ns, { 1, 0 }, -1, { details = true })
+  eq(16, marks[2][3])
+  eq("DiagnosticOk", marks[2][4].hl_group)
+  vim.api.nvim_buf_delete(buf, { force = true })
+end)
+
+test.it("styled tables honor clipping, hidden columns, whitespace and width budgets", function()
+  local render_chunks = require("base_tools.table").render_chunks
+  local opts = {
+    width = 4,
+    columns = { { key = 1, truncate = "start", priority = 10 }, { key = 2 } },
+    rows = { { { "abcdef", "Title" }, { "x", "Comment" } }, { { "  ", "Title" } } },
+    separator = { " │ ", "Normal" },
+  }
+  local lines, spans = render_chunks(opts)
+  eq({ "…def", "" }, lines)
+  eq({ { { 0, #"…def", "Title" } }, {} }, spans)
+  for width = 0, 16 do
+    opts.width = width
+    lines, spans = render_chunks(opts)
+    eq(#lines, #spans)
+    for i, line in ipairs(lines) do
+      assert(vim.fn.strdisplaywidth(line) <= width)
+      for _, span in ipairs(spans[i]) do
+        assert(span[1] < span[2] and span[2] <= #line)
+      end
+    end
+  end
+  eq(1, select("#", render({ width = 10, columns = {}, rows = {} })))
+end)
+
 test.run()
