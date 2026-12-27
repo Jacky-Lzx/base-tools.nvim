@@ -145,4 +145,23 @@ test.it("dedicated preview mappings survive focus changes without changing ident
   api.nvim_buf_delete(second, { force = true })
 end)
 
+test.it("float geometry includes asymmetric borders and clamps to available space", function()
+  local float = require("base_tools.float")
+  test.eq({ 0, 0 }, { float.border_size("none") })
+  test.eq({ 1, 1 }, { float.border_size("shadow") })
+  test.eq({ 0, 2 }, { float.border_size({ "", { "-", "Title" }, "", "" }) })
+  test.eq({ 1, 0 }, { float.border_size({ "", "", "", "|", "", "", "", "" }) })
+  local area = { row = 2, col = 3, width = 20, height = 10 }
+  local config = float.center({ width = 80, height = 3, border = "rounded", area = area, margin = { horizontal = 1 } })
+  test.eq({ 16, 3, 4, 4 }, { config.width, config.height, config.row, config.col })
+  local tiny =
+    float.center({ width = 5, height = 4, area = { row = 0, col = 0, width = 1, height = 1 }, border = "single" })
+  test.eq({ 1, 1, 0, 0 }, { tiny.width, tiny.height, tiny.row, tiny.col })
+  vim.o.showtabline, vim.o.laststatus = 2, 3
+  test.eq(
+    { row = 1, col = 0, width = vim.o.columns, height = vim.o.lines - vim.o.cmdheight - 2 },
+    float.available_area()
+  )
+end)
+
 test.run()

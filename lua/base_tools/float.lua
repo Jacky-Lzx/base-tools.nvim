@@ -30,6 +30,59 @@ Float.__index = Float
 ---@return integer
 M.scratch = buffer.scratch
 
+--- Total extra columns and rows occupied by an explicit Neovim border.
+---@param border string|table
+---@return integer columns
+---@return integer rows
+function M.border_size(border)
+  if border == "none" or border == "" then
+    return 0, 0
+  elseif border == "shadow" then
+    return 1, 1
+  elseif type(border) == "string" then
+    return 2, 2
+  end
+  local function edge(index)
+    local part = border[(index - 1) % #border + 1]
+    local glyph = type(part) == "table" and part[1] or part
+    return glyph == "" and 0 or 1
+  end
+  return edge(4) + edge(8), edge(2) + edge(6)
+end
+
+--- Reserve the tabline, command area and a status row when enabled.
+--- With laststatus=1 keep the row reserved across split changes.
+function M.available_area()
+  local tabline = vim.o.showtabline == 2 or (vim.o.showtabline == 1 and #api.nvim_list_tabpages() > 1)
+  local row = tabline and 1 or 0
+  local bottom = vim.o.lines - vim.o.cmdheight - (vim.o.laststatus > 0 and 1 or 0)
+  return { row = row, col = 0, width = vim.o.columns, height = math.max(0, bottom - row) }
+end
+
+--- Center a float including its border in the editor or a supplied rectangle.
+---@param opts {width:integer,height:integer,border?:string|table,margin?:{horizontal?:integer,vertical?:integer},area?:{row:integer,col:integer,width:integer,height:integer}}
+---@return vim.api.keyset.win_config
+function M.center(opts)
+  local area = opts.area or { row = 0, col = 0, width = vim.o.columns, height = vim.o.lines }
+  local border = opts.border or "none"
+  local dx, dy = M.border_size(border)
+  local margin = opts.margin or {}
+  local function axis(size, limit, extra, gap)
+    local inner = math.max(1, math.min(size, limit - extra - 2 * (gap or 0)))
+    return inner, math.max(0, math.floor((limit - inner - extra) / 2))
+  end
+  local width, col = axis(opts.width, area.width, dx, margin.horizontal)
+  local height, row = axis(opts.height, area.height, dy, margin.vertical)
+  return {
+    relative = "editor",
+    border = border,
+    width = width,
+    height = height,
+    row = area.row + row,
+    col = area.col + col,
+  }
+end
+
 function Float:valid()
   return self.win ~= nil and api.nvim_win_is_valid(self.win)
 end

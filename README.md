@@ -810,6 +810,16 @@ When `open` allocates the buffer, the handle owns it and releases it on close.
 A supplied buffer remains under the caller's ownership and follows its own `bufhidden` option.
 `float.scratch(buf_options?)` is an alias for `buffer.scratch(buf_options?)`.
 
+### Float geometry
+
+`float.border_size(border)` returns extra columns and rows for named or custom
+borders. `float.center({ width = 80, height = 16, border = "rounded" })` returns
+an editor-relative window config, defaulting to no border. Optional
+`margin.horizontal` and `margin.vertical` reserve space on each side.
+Pass `area = float.available_area()` to exclude the tabline, command area and
+a status row when enabled (also reserved with `laststatus=1` across split changes).
+A custom area uses zero-based `row`, `col`, `width` and `height`.
+
 ### Float keymaps
 
 `view:map(mode, lhs, callback, opts?)` works on floats and previews. It installs
